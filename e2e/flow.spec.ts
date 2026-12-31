@@ -13,7 +13,7 @@ test("sample review: a window opens when the client answers", async ({ page }) =
   await noSideScroll(page);
   await page.waitForLoadState("networkidle");
   await shot(page, "1-home");
-  await page.getByRole("button", { name: "Try a sample" }).click();
+  await page.getByRole("button", { name: "Explore a sample brief" }).click();
   await page.getByRole("button", { name: "Bakery website" }).click();
   await expect(page.getByText("Sample result")).toBeVisible();
   await expect(page.getByRole("button", { name: /^Pages,? ?Confirmed/ })).toBeVisible();
@@ -40,6 +40,44 @@ test("sample review: a window opens when the client answers", async ({ page }) =
   await shot(page, "4-brief");
 });
 
+test("the client's words and the windows belong together", async ({ page }, info) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Explore a sample brief" }).click();
+  await page.getByRole("button", { name: "Bakery website" }).click();
+  await page.getByRole("tab", { name: "Original" }).click();
+  const words = page.getByRole("button", { name: /^“ASAP”/ });
+  await words.focus();
+  await page.keyboard.press("Enter");
+  await expect(words).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("This word can mean different things.")).toBeVisible();
+  if (info.project.name !== "computer") return;
+  await expect(page.locator(".thread")).toHaveCount(1);
+  await page.getByRole("button", { name: /^Budget,? ?Unclear/ }).click();
+  await expect(words).toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("button", { name: "1 AI claim rejected" }).click();
+  await expect(page.locator('.window[data-warn="hold"]')).toHaveCount(1);
+  await page.getByRole("tab", { name: "Brief" }).click();
+  await expect(page.locator(".thread")).toHaveCount(0);
+});
+
+test("sound is off until someone turns it on, and the choice is kept", async ({ page }) => {
+  const files: string[] = [];
+  page.on("request", (r) => { if (r.url().includes("/sound/")) files.push(r.url()); });
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  expect(files).toHaveLength(0);
+  await page.getByRole("button", { name: "Experience the Haveli with sound" }).click();
+  await expect.poll(() => files.length).toBe(2);
+  await page.getByRole("button", { name: "Sound settings. Sound is on." }).click();
+  await page.getByRole("switch", { name: "Music" }).click();
+  await page.reload();
+  await page.getByRole("button", { name: "Sound settings. Sound is on." }).click();
+  await expect(page.getByRole("switch", { name: "Music" })).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByRole("switch", { name: "Sound effects" })).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("switch", { name: "Music" })).toBeHidden();
+});
+
 test("language change keeps the typed text", async ({ page }) => {
   await page.goto("/");
   const box = page.getByRole("textbox");
@@ -56,11 +94,11 @@ test("AI failure and long text keep the message", async ({ page }) => {
   await page.goto("/");
   const box = page.getByRole("textbox");
   await box.fill("Need a shop website");
-  await page.getByRole("button", { name: "Check this message" }).click();
+  await page.getByRole("button", { name: "Find the missing details" }).click();
   await expect(page.getByText("The AI did not respond. Your text is safe.")).toBeVisible();
   await expect(box).toHaveValue("Need a shop website");
   await box.fill("a".repeat(4001));
-  await page.getByRole("button", { name: "Check this message" }).click();
+  await page.getByRole("button", { name: "Find the missing details" }).click();
   await expect(page.getByText("This is over 4,000 characters.")).toBeVisible();
 });
 
@@ -75,6 +113,15 @@ test("claim, ask, answer, approve, then a change closes the window", async ({ pa
   await noSideScroll(page);
   await shot(page, "7-open");
   await page.getByRole("listitem").filter({ hasText: "Restaurant website" }).getByRole("button", { name: "Claim this project" }).click();
+  await expect(page.getByRole("heading", { name: "Claim “Restaurant website”?" })).toBeVisible();
+  await page.waitForTimeout(400);
+  await shot(page, "7b-claim");
+  await page.getByRole("button", { name: "Not now" }).click();
+  await page.getByRole("listitem").filter({ hasText: "Restaurant website" }).getByRole("button", { name: "View brief" }).click();
+  await page.waitForTimeout(400);
+  await shot(page, "7c-view");
+  await page.getByRole("dialog").getByRole("button", { name: "Claim this project" }).click();
+  await page.getByRole("button", { name: "Yes, claim it" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Restaurant website" })).toBeVisible();
   await page.getByRole("tab", { name: "Questions" }).click();
   await page.getByRole("button", { name: /^Send \d/ }).click();
@@ -111,7 +158,7 @@ test("a client can create a project from a sample", async ({ page }) => {
   await page.getByLabel("Project name").fill("My bakery");
   await noSideScroll(page);
   await shot(page, "9-new");
-  await page.getByRole("button", { name: "Try a sample" }).click();
+  await page.getByRole("button", { name: "Explore a sample brief" }).click();
   await page.getByRole("button", { name: "Bakery website" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "My bakery" })).toBeVisible();
 });

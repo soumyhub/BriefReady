@@ -4,7 +4,9 @@ import { useId, useState, type ReactNode } from "react";
 import { analyze, type AnalyzeError } from "@/lib/data/review";
 import { MAX_LENGTH } from "@/lib/review";
 import type { Locale, ReviewResult } from "@/lib/review/types";
+import { WINDOWS } from "@/lib/review/fields";
 import { SAMPLES, SAMPLE_IDS } from "@/lib/samples";
+import { Sign } from "./ui";
 
 type Props = { submit: string; initial?: string; onResult: (text: string, result: ReviewResult) => void; children?: ReactNode };
 
@@ -32,14 +34,14 @@ export function Composer({ submit, initial = "", onResult, children }: Props) {
   return (
     <form className="card p-[18px] desk:px-[26px] desk:py-[22px]" onSubmit={(e) => { e.preventDefault(); void run(text); }}>
       <label htmlFor={id} className="sr-only">{t("compose.label")}</label>
-      <textarea id={id} value={text} onChange={(e) => { setText(e.target.value); setError(null); }} placeholder={t("compose.hint")} rows={4} aria-describedby={`${id}-note`} aria-invalid={!!error}
+      <textarea id={id} value={text} onChange={(e) => { setText(e.target.value); setError(null); }} placeholder={t("compose.hint")} rows={3} aria-describedby={`${id}-note`} aria-invalid={!!error}
         className="block w-full resize-none bg-transparent text-[20px] leading-normal placeholder:text-quiet placeholder:opacity-100 focus-visible:outline-offset-8" />
       {text && <p className={`text-right text-[16px] ${text.length > MAX_LENGTH ? "text-unclear" : "text-quiet"}`}>{text.length.toLocaleString("en-IN")} / 4,000</p>}
       {children}
       <p id={`${id}-note`} className="mt-1 text-[16px] leading-snug text-quiet">{t("compose.privacy")}</p>
       <div aria-live="polite">
         {error && <p className="mt-3 font-semibold text-unclear">{t(`error.${error}`)}</p>}
-        {busy && <p className="mt-3 font-semibold">{t(`compose.${busy}`)}…</p>}
+        {busy && <div className="mt-3 flex items-center gap-3 font-semibold"><span className="loader flex gap-1" aria-hidden="true">{WINDOWS.map((k, i) => <span key={k} style={{ animationDelay: `${i * 0.17}s` }}><Sign status="confirmed" width={14} /></span>)}</span>{t(`compose.${busy}`)}…</div>}
       </div>
       {samples || error === "AI_UNAVAILABLE" || error === "NO_DETAILS" ? (
         <div className="rise mt-3 flex flex-wrap gap-2" role="group" aria-label={t("compose.sample")}>

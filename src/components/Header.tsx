@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useTransition } from "react";
 import { FullScreen } from "./FullScreen";
+import { SoundControls } from "./audio/SoundControls";
 import { useDemo } from "@/lib/data/projects";
 
 const LANGUAGES = [["en", "EN", "en"], ["hi", "हिन्दी", "hi"], ["hinglish", "Hinglish", "hi-Latn"]] as const;
@@ -32,11 +33,14 @@ export function Header() {
       </div>
       <FullScreen />
       </div>
-      <nav className="flex w-full gap-6 desk:order-1 desk:ml-auto desk:w-auto">
+      <div className="flex w-full items-center justify-between desk:contents">
+      <nav className="flex gap-6 desk:order-1 desk:ml-auto">
         {links.map(([href, name]) => (
           <Link key={href} href={href} aria-current={path === href ? "page" : undefined} className="inline-flex min-h-11 items-center font-semibold hover:underline aria-[current=page]:underline underline-offset-8">{name}</Link>
         ))}
       </nav>
+      <SoundControls />
+      </div>
     </header>
   );
 }

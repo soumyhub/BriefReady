@@ -1,51 +1,84 @@
 "use client";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { play } from "@/components/audio/sound";
 import { AnswerForm } from "@/components/AnswerForm";
 import { Brief } from "@/components/Brief";
 import { Detail, WindowStrip } from "@/components/Detail";
+import { ClarityMeter } from "@/components/haveli/ClarityMeter";
+import { HaveliScene, WindowLabel } from "@/components/haveli/HaveliScene";
+import { WindowHero } from "@/components/haveli/WindowHero";
 import { Original } from "@/components/Original";
-import { Palace } from "@/components/Palace";
 import { RejectedList } from "@/components/Rejected";
-import { CopyButton, StatusWord, Tabs } from "@/components/ui";
+import { Thread } from "@/components/Thread";
+import { CopyButton, Sign, StatusWord, Tabs } from "@/components/ui";
 import { draftStore } from "@/lib/data/review";
+import { isReady } from "@/lib/project/engine";
 import { WINDOWS, fieldStatus } from "@/lib/review/fields";
 import { applyAnswer, developerEdit } from "@/lib/review/merge";
 import { buildQuestions } from "@/lib/review/questions";
 import type { FieldKey, Locale, Question } from "@/lib/review/types";
 
 type Panel = "review" | "original" | "questions" | "brief" | "rejected";
+/** The windows open one by one only the first time a result is shown. */
+let shown = "";
 const PICTURE = { confirmed: "open", unclear: "half", missing: "shut" } as const;
 
 export default function Review() {
   const t = useTranslations();
-  const locale = useLocale() as Locale;
   const draft = draftStore.use();
-  const [panel, setPanel] = useState<Panel>("review");
-  const [picked, setPicked] = useState<FieldKey | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [editing, setEditing] = useState<string | null>(null);
-  const list = useRef<HTMLElement>(null);
-
   if (!draft) return <main id="main" className="min-h-[70svh]" />;
   if (!draft.result) {
     return <main id="main" className="mx-auto max-w-xl px-4 py-16"><div className="card p-8"><h1 className="text-[32px]">{t("review.title")}</h1><p className="my-4">{t("review.nothing")}</p><Link className="btn" href="/">{t("review.goHome")}</Link></div></main>;
   }
 
+  return <Result draft={{ ...draft, result: draft.result }} />;
+}
+
+type Draft = NonNullable<ReturnType<typeof draftStore.use>>;
+function Result({ draft }: { draft: Draft & { result: NonNullable<Draft["result"]> } }) {
+  const t = useTranslations();
+  const locale = useLocale() as Locale;
+  const [panel, setPanel] = useState<Panel>("review");
+  const [picked, setPicked] = useState<FieldKey | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [answered, setAnswered] = useState<FieldKey | null>(null);
+  const [intro] = useState(() => shown !== draft.text);
+  useEffect(() => { shown = draft.text; }, [draft.text]);
+  const list = useRef<HTMLElement>(null);
+
   const { text, points, edits, result } = draft;
-  const selected = picked ?? WINDOWS.find((k) => fieldStatus(points, k) === "confirmed") ?? "pages";
+  const chosen = picked ?? WINDOWS.find((k) => fieldStatus(points, k) === "confirmed") ?? "pages";
   const questions: Question[] = buildQuestions(points, locale).map((q) => ({ ...q, text: edits[q.pointId] ?? q.text }));
   const current = questions.find((q) => q.pointId === openId) ?? questions[0];
+  // While questions are open, the palace shows the window that the open question belongs to
+  const isWindow = (k: FieldKey) => (WINDOWS as readonly FieldKey[]).includes(k);
+  const claimed = result.rejected.map((r) => r.fieldKey).filter(isWindow);
+  const selected = panel === "questions" && current ? current.fieldKey : panel === "rejected" && claimed.length ? claimed[0] : chosen;
+  const complete = isReady(points) && WINDOWS.every((k) => fieldStatus(points, k) === "confirmed");
 
   function answer(q: Question, words: string) {
-    draftStore.set({ ...draft!, points: applyAnswer(points, q, words, crypto.randomUUID()) });
-    setPicked(q.fieldKey);
+    const next = applyAnswer(points, q, words, crypto.randomUUID());
+    draftStore.set({ ...draft, points: next });
+    if (!isWindow(q.fieldKey) && fieldStatus(next, q.fieldKey) === "confirmed") play("confirm");
+    setPicked(isWindow(q.fieldKey) ? q.fieldKey : null);
+    setAnswered(q.fieldKey);
     setOpenId(null);
     // Back to the top of the list: it says what the answer changed, and shows the next question
     list.current?.scrollTo(0, 0);
     if (list.current && list.current.getBoundingClientRect().top < 0) list.current.scrollIntoView();
   }
+
+  function pick(k: FieldKey) {
+    setPicked(k);
+    setAnswered(null);
+    const question = panel === "questions" && questions.find((q) => q.fieldKey === k);
+    if (question) setOpenId(question.pointId);
+    else if (panel !== "review") setPanel("original");
+  }
+  function show(next: Panel) { setPanel(next); setAnswered(null); }
 
   const tabs = [
     { id: "review" as const, label: t("review.title"), phoneOnly: true },
@@ -59,15 +92,18 @@ export default function Review() {
   return (
     <main id="main" className="scene">
       <div aria-hidden="true" className="absolute inset-x-0 top-0 h-[620px] bg-cover bg-center blur-2xl desk:hidden" style={{ backgroundImage: `linear-gradient(#171338c4 14%,#17133880 60%,#171338), url(/scene/window-${PICTURE[fieldStatus(points, selected)]}-780.webp)` }} />
-      <Palace points={points} selected={selected} onSelect={(k) => { setPicked(k); if (panel === "brief" || panel === "rejected") setPanel("original"); }} />
+      <HaveliScene view="palace" intro={intro} complete={complete} selected={selected} status={(k) => fieldStatus(points, k)} onSelect={pick}
+        warn={claimed} locked={panel === "rejected"} label={(k, s) => <WindowLabel field={k} status={s} />} />
+      <Thread watch={`${panel}-${selected}-${current?.pointId}-${points.length}`} />
       <div className="relative z-10 px-4 pb-14 desk:ml-16 desk:w-[min(500px,36vw)] desk:px-0">
         <h1 className="sr-only">{t("review.title")}</h1>
         {result.mode === "sample" && <p className="mb-2 px-1.5 text-[16px] leading-snug desk:px-0"><b className="mr-1 text-lamp">{t("review.sampleLabel")}.</b> {t("review.sampleNote")}</p>}
-        <Tabs label={t("review.title")} items={tabs} value={panel} onChange={setPanel} className={`mb-4 px-1.5 desk:px-0 ${onlyPhone ? "[&>:nth-child(2)]:desk:border-lamp [&>:nth-child(2)]:desk:font-bold" : ""}`} />
+        <Tabs label={t("review.title")} items={tabs} value={panel} onChange={show} className={`mb-4 px-1.5 desk:px-0 ${onlyPhone ? "[&>:nth-child(2)]:desk:border-lamp [&>:nth-child(2)]:desk:font-bold" : ""}`} />
 
         {onlyPhone && (
           <div className="desk:hidden">
-            <img src={`/scene/window-${PICTURE[fieldStatus(points, selected)]}-780.webp`} alt="" className="-mx-4 h-[330px] w-[calc(100%+2rem)] max-w-none object-cover object-[50%_42%]" />
+            <WindowHero status={fieldStatus(points, selected)} className="-mx-4 h-[330px]" />
+            <ClarityMeter points={points} signs={false} className="mt-3 px-1.5" />
             <div className="my-3.5"><WindowStrip points={points} selected={selected} onSelect={setPicked} /></div>
             <div className="card px-5 py-4"><Detail points={points} field={selected} />{points.some((p) => p.fieldKey === selected && p.source === "original") && <button type="button" className="link" onClick={() => setPanel("original")}>{t("review.showOriginal")}</button>}</div>
           </div>
@@ -75,24 +111,26 @@ export default function Review() {
 
         {(onlyPhone || panel === "original") && (
           <div className={onlyPhone ? "max-desk:hidden" : ""}>
-            <div className="card max-h-[46svh] min-h-[230px] overflow-y-auto px-5 py-5 desk:px-8 desk:py-6"><Original text={text} points={points} selected={selected} big /></div>
+            <div data-thread-box className="card max-h-[40svh] min-h-[210px] overflow-y-auto px-5 py-5 desk:px-8 desk:py-6"><Original text={text} points={points} selected={selected} big onPick={pick} /></div>
             <div className="card mt-4 px-5 py-4 desk:px-8"><Detail points={points} field={selected} /></div>
+            <ClarityMeter points={points} className="mt-4 px-1.5 max-desk:hidden desk:px-0" />
           </div>
         )}
 
         {(onlyPhone || panel === "original") && (
           <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">
-            {questions.length > 0 && <button type="button" className="btn max-desk:w-full" onClick={() => setPanel("questions")}>{t("review.ask", { n: questions.length })}</button>}
-            <button type="button" className="link max-desk:mx-auto" onClick={() => setPanel("rejected")}>{t("review.rejectedLink", { n: result.rejected.length })}</button>
-            <p className="w-full px-1.5 leading-relaxed desk:px-0">{t("review.legend")}</p>
+            <button type="button" className="btn max-desk:w-full" onClick={() => show(questions.length ? "questions" : "brief")}>{questions.length ? t("review.ask", { n: questions.length }) : t("review.seeBrief")}</button>
+            <button type="button" className="link max-desk:mx-auto" onClick={() => { show("rejected"); play("warn"); }}>{t("review.rejectedLink", { n: result.rejected.length })}</button>
+            <p className="w-full px-1.5 leading-relaxed desk:px-0">{t("review.legend")} <b className="font-semibold text-lamp">{t("review.promise")}</b></p>
           </div>
         )}
 
         {panel === "questions" && (
-          <section ref={list} className="card px-5 py-5 desk:max-h-[70svh] desk:overflow-y-auto desk:px-7">
+          <section ref={list} data-thread-box className="card px-5 py-5 desk:max-h-[70svh] desk:overflow-y-auto desk:px-7">
             <div className="mb-4 desk:hidden"><WindowStrip points={points} selected={selected} onSelect={(k) => { setPicked(k); setPanel("review"); }} /></div>
-            <h2 className="text-[30px]">{t("questions.title")}</h2>
-            {picked && <p aria-live="polite" className="mt-2">{t(`field.${picked}`)}: <StatusWord status={fieldStatus(points, picked)} /></p>}
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4"><h2 className="text-[30px]">{t("questions.title")}</h2>{questions.length > 0 && <span className="font-semibold text-lamp">{t("questions.progress", { n: questions.length })}</span>}</div>
+            <ClarityMeter points={points} width={20} className="mt-2 max-desk:[&>[role=img]]:hidden" />
+            <div aria-live="polite">{answered && <p className="pane rise mt-3 flex items-center gap-3 px-4 py-3"><Sign status={fieldStatus(points, answered)} width={22} /><span>{t(`field.${answered}`)}: <StatusWord status={fieldStatus(points, answered)} />. {t(fieldStatus(points, answered) !== "confirmed" ? "questions.stillShut" : isWindow(answered) ? "questions.opened" : "review.clientAnswer")}</span></p>}</div>
             {questions.length ? <p className="mt-1 text-[16px] text-quiet">{t("questions.note")}</p> : <p className="mt-3">{t("questions.none")}</p>}
             <ol className="mt-3">
               {questions.map((q, i) => {
@@ -104,8 +142,8 @@ export default function Review() {
                       <input autoFocus className="field" aria-label={t("questions.edited")} defaultValue={q.text} maxLength={400} onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur(); }}
                         onBlur={(e) => { const v = e.target.value.trim(); draftStore.set({ ...draft, edits: v ? { ...edits, [q.pointId]: v } : edits }); setEditing(null); }} />
                     ) : (
-                      <button type="button" aria-expanded={open} className="flex min-h-11 w-full gap-3 text-left" onClick={() => setOpenId(q.pointId)}>
-                        <span className="text-quiet">{i + 1}.</span><span className={open ? "text-[20px] font-semibold" : ""}>{q.text}</span>
+                      <button type="button" aria-expanded={open} data-thread-from={open || undefined} className="flex min-h-11 w-full gap-3 text-left" onClick={() => { setOpenId(q.pointId); setAnswered(null); }}>
+                        <span className="text-quiet">{i + 1}.</span><span className="flex-1"><span className={`block ${open ? "text-[20px] font-semibold" : ""}`}>{q.text}</span>{isWindow(q.fieldKey) && <span className="block text-[16px] text-quiet">{t("questions.opens", { name: t(`field.${q.fieldKey}`) })}</span>}</span>
                       </button>
                     )}
                     {open && (
@@ -128,7 +166,7 @@ export default function Review() {
             <Brief points={points} note={t("brief.note")} onEdit={(id, value) => draftStore.set({ ...draft, points: points.map((p) => (p.id === id && value.trim() !== (p.value ?? "") ? developerEdit(p, value) : p)) })} />
           </section>
         )}
-        {panel === "rejected" && <section className="card px-5 py-5 desk:px-7"><RejectedList items={result.rejected} /></section>}
+        {panel === "rejected" && <section data-thread-box className="card px-5 py-5 desk:px-7"><RejectedList items={result.rejected} /></section>}
         <Link href="/" className="link mt-3 px-1.5 desk:px-0">{t("review.new")}</Link>
       </div>
     </main>

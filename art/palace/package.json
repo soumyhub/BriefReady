@@ -1,0 +1,7 @@
+{
+  "name": "briefready-palace-pictures",
+  "private": true,
+  "description": "Draws the palace pictures in public/scene. Not part of the website.",
+  "type": "module",
+  "dependencies": { "sharp": "^0.35.6", "three": "^0.188.0" }
+}

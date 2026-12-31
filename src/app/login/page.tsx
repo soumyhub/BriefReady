@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { play } from "@/components/audio/sound";
 import { signIn } from "@/lib/data/projects";
 
 export default function Login() {
@@ -12,9 +13,12 @@ export default function Login() {
       <p className="mt-3 max-w-[620px]">{t("note")}</p>
       <div className="mt-7 grid gap-5 sm:grid-cols-2">
         {(["client", "developer"] as const).map((role) => (
-          <button key={role} type="button" className="card overflow-hidden text-left hover:brightness-110" onClick={() => { signIn(role); router.push(role === "client" ? "/dashboard" : "/open"); }}>
-            <img src={`/scene/approve-${role}-840.webp`} alt="" className="h-[190px] w-full object-cover object-[50%_46%] desk:h-[280px]" />
-            <span className="block p-6"><span className="head block text-[29px]">{t(role)}</span><span className="text-quiet">{t(`${role}Note`)}</span></span>
+          <button key={role} type="button" className="card lift group overflow-hidden text-left" onPointerEnter={() => play("hover")} onClick={() => { signIn(role); router.push(role === "client" ? "/dashboard" : "/open"); }}>
+            <span className="relative block h-[190px] overflow-hidden desk:h-[290px]">
+              <img src={`/scene/${role}-rest-960.webp`} alt="" className="absolute inset-0 size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+              <img src={`/scene/${role}-open-960.webp`} alt="" className="absolute inset-0 size-full object-cover opacity-0 transition duration-500 group-hover:scale-[1.03] group-hover:opacity-100 group-focus-visible:opacity-100" />
+            </span>
+            <span className="block p-6"><span className="block font-semibold text-lamp">{t(role)}</span><span className="head block text-[32px] leading-tight">{t(`${role}Says`)}</span><span className="text-quiet">{t(`${role}Note`)}</span></span>
           </button>
         ))}
       </div>

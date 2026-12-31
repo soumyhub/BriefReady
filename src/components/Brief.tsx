@@ -3,6 +3,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { CHECKLIST } from "@/lib/review/fields";
 import type { Point } from "@/lib/review/types";
+import { ClarityMeter } from "./haveli/ClarityMeter";
 import { CopyButton, Sign, StatusWord } from "./ui";
 
 /** The editable brief. Unproven details are always written as "To be confirmed". */
@@ -25,8 +26,12 @@ export function Brief({ points, title, note, onEdit }: { points: Point[]; title?
         <CopyButton text={asText} className="btn !min-h-11 !px-5 !text-[17px]">{t("brief.copy")}</CopyButton>
       </div>
       <p className="mt-2 text-[16px] text-quiet">{note}</p>
-      <ul className="mt-3">
-        {rows.map((p) => (
+      <ClarityMeter points={points} className="mt-4" />
+      {([["agreed", rows.filter((p) => p.status === "confirmed")], ["open", rows.filter((p) => p.status !== "confirmed")]] as const).map(([group, list]) => list.length > 0 && (
+      <section key={group} className="mt-5">
+      <h3 className={`text-[22px] ${group === "agreed" ? "text-ok" : "text-unclear"}`}>{t(`brief.${group}`)} ({list.length})</h3>
+      <ul className="mt-1.5">
+        {list.map((p) => (
           <li key={p.id} className="flex gap-4 border-t border-white/25 py-3.5">
             <span className="pt-1"><Sign status={p.status} width={24} /></span>
             <div className="min-w-0 flex-1">
@@ -49,6 +54,8 @@ export function Brief({ points, title, note, onEdit }: { points: Point[]; title?
           </li>
         ))}
       </ul>
+      </section>
+      ))}
     </div>
   );
 }

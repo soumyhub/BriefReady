@@ -3,6 +3,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { DemoBar } from "@/components/DemoBar";
+import { Backdrop } from "@/components/environment/Backdrop";
 import { Header } from "@/components/Header";
 import "./globals.css";
 
@@ -19,6 +20,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
       <body>
         <NextIntlClientProvider>
           <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-dark focus:p-3">{t("skip")}</a>
+          <Backdrop />
           <Header />
           {children}
           <DemoBar />

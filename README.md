@@ -14,6 +14,8 @@ Team Qwerty, MeetANDHack 2026: Soumy Paliwal and Sandip Panchariya.
    - **Is it clear?** "Modern", "ASAP" and "maybe" become questions.
 4. The client answers, windows open on the palace, and both sides approve the same version.
 
+The seven windows of the Haveli are the seven details of the brief. Closed means nobody said it, half open means it is unclear, open means it is proven. A window glows red when the AI claimed something the client never said.
+
 The checker is in [`src/lib/review`](src/lib/review). The only file that talks to an AI is [`src/lib/ai/find.ts`](src/lib/ai/find.ts).
 
 ## Run it
@@ -57,6 +59,12 @@ The browser tests need Google Chrome. They cover computer and phone sizes, and n
 - **Samples:** the AI's reply was prepared earlier and is always labelled "Sample". The checker runs on it for real, including one false claim that it must reject.
 - **Login, projects and open posts:** demo mode for now. Everything is saved in your browser only, and one person can play both sides. The rules are in [`src/lib/project/engine.ts`](src/lib/project/engine.ts), so a database can use the same functions.
 
+## The look
+
+- [`src/components/haveli`](src/components/haveli): the palace, its windows and the clarity meter. The pictures of the windows opening are real 3D frames, so the site does not load a 3D library.
+- [`src/components/environment`](src/components/environment): flags, stars, lamps and the walking camel, on one small canvas. It stops when the tab is hidden and stays still if the visitor asked for less motion.
+- [`src/components/audio`](src/components/audio): music and short sounds. They are off at first, and nothing is downloaded until someone turns them on.
+
 ## Known limits
 
 - A real quote can still be misunderstood. That is why people approve the brief.
@@ -67,5 +75,5 @@ The browser tests need Google Chrome. They cover computer and phone sizes, and n
 ## AI use and earlier work
 
 - We used Claude for planning, code, tests and documents. The product code was written during the build window, from 31 December 2026, 10:00 AM IST.
-- The palace pictures come from our own 3D scene. The scene and the design mockups were made with Claude before the window, and the scene was adjusted during it.
+- The palace pictures come from our own 3D scene. The scene and the design mockups were made with Claude before the window. The opening windows, the camel and all sounds were made with Claude during it. See [`art/README.md`](art/README.md).
 - Libraries: Next.js, React, Tailwind CSS, next-intl, Zod, Vitest and Playwright. Fonts: Rozha One and Mukta (OFL).

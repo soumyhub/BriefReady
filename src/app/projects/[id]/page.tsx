@@ -2,14 +2,16 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { play } from "@/components/audio/sound";
 import { AnswerForm } from "@/components/AnswerForm";
 import { Brief } from "@/components/Brief";
 import { Detail, WindowStrip } from "@/components/Detail";
+import { ClarityMeter } from "@/components/haveli/ClarityMeter";
 import { Original } from "@/components/Original";
 import { MemberPage } from "@/components/Page";
 import { RejectedList } from "@/components/Rejected";
-import { Sign, Signs, StatusWord, Tabs } from "@/components/ui";
+import { Sign, StatusWord, Tabs } from "@/components/ui";
 import { change, useDemo } from "@/lib/data/projects";
 import * as engine from "@/lib/project/engine";
 import { MUST_KNOW, WINDOWS, fieldStatus } from "@/lib/review/fields";
@@ -44,7 +46,7 @@ export default function Workspace() {
               ]} />
               {tab === "review" && (
                 <div className="grid gap-4">
-                  <div className="card px-5 py-5 desk:px-8"><Original text={p.originalText} points={p.points} selected={selected} big /></div>
+                  <div className="card px-5 py-5 desk:px-8"><Original text={p.originalText} points={p.points} selected={selected} big onPick={setPicked} /></div>
                   <div className="card px-5 py-5 desk:px-8"><WindowStrip points={p.points} selected={selected} onSelect={setPicked} /><div className="mt-4"><Detail points={p.points} field={selected} /></div></div>
                   {p.rejected.length > 0 && <div className="card px-5 py-5 desk:px-8"><RejectedList items={p.rejected} /></div>}
                 </div>
@@ -139,6 +141,8 @@ function Approval({ p, me, error, approve }: { p: engine.Project; me: engine.Per
   const t = useTranslations();
   const client = engine.approvedBy(p, "client"), developer = engine.approvedBy(p, "developer");
   const picture = client && developer ? "both" : client ? "client" : developer ? "developer" : "none";
+  const both = client && developer, was = useRef(both);
+  useEffect(() => { if (both !== was.current) play(both ? "finish" : "shut"); was.current = both; }, [both]);
   const must = [...MUST_KNOW];
   const open = must.filter((k) => fieldStatus(p.points, k) === "confirmed").length;
   const mine = me.role === "client" ? client : developer;
@@ -151,7 +155,7 @@ function Approval({ p, me, error, approve }: { p: engine.Project; me: engine.Per
       <div className="p-6">
         <h2 className="text-[30px]">{t("work.both")}</h2>
         <div className="mb-4 mt-2.5 flex flex-wrap justify-between gap-x-4"><span>{t("work.client")} {word(client)}</span><span>{t("work.developer")} {word(developer)}</span></div>
-        <div className="mb-4 flex justify-center"><Signs points={p.points} width={26} /></div>
+        <ClarityMeter points={p.points} width={25} className="mb-4" />
         <p aria-live="polite" className="mb-4">{client && developer ? t("work.done") : mine ? t("work.youApproved") : engine.isReady(p.points) ? t("work.allOpen") : t("work.left", { open, all: must.length })}</p>
         {!p.developer && <p className="mb-4 text-unclear">{t("work.noDeveloper")}</p>}
         {!mine && <button type="button" className="btn w-full" disabled={!engine.isReady(p.points) || !p.developer} onClick={approve}>{t("work.approve")}</button>}
