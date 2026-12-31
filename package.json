@@ -1,0 +1,34 @@
+{
+  "name": "briefready",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "test:live": "vitest run --config vitest.live.config.mts"
+  },
+  "dependencies": {
+    "@fontsource/mukta": "6.0.0",
+    "@fontsource/rozha-one": "6.0.0",
+    "next": "16.5.3",
+    "next-intl": "4.17.5",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}
