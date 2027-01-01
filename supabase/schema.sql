@@ -10,9 +10,11 @@ create table public.profiles (
 );
 
 -- Creates the profile at signup. A wrong role stops the signup.
+-- Google does not send a role. Those people choose it on our login page, see choose_role below.
 create function public.new_profile() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
+  if new.raw_user_meta_data ->> 'role' is null then return new; end if;
   insert into public.profiles (id, role, full_name)
   values (new.id, new.raw_user_meta_data ->> 'role', trim(new.raw_user_meta_data ->> 'full_name'));
   return new;
@@ -262,6 +264,13 @@ end $$;
 create function public.person(uid uuid) returns jsonb language sql stable set search_path = '' as $$
   select jsonb_build_object('id', id, 'name', full_name, 'role', role) from public.profiles where id = uid
 $$;
+-- Saves the choice after a first Google login. It works once: a profile that exists is returned unchanged.
+create function public.choose_role(uid uuid, chosen text, called text) returns jsonb
+language plpgsql set search_path = '' as $$
+begin
+  insert into public.profiles (id, role, full_name) values (uid, chosen, trim(called)) on conflict (id) do nothing;
+  return public.person(uid);
+end $$;
 create function public.developers() returns jsonb language sql stable set search_path = '' as $$
   select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', full_name) order by full_name, id), '[]')
   from (select id, full_name from public.profiles where role = 'developer' order by full_name, id limit 200) d
@@ -278,6 +287,6 @@ $$;
 
 -- Only the server may call these
 revoke execute on function public.project_json(uuid), public.save_project(jsonb, integer), public.person(uuid), public.developers(),
-  public.my_projects(uuid), public.open_posts(uuid), public.new_profile() from public, anon, authenticated;
+  public.my_projects(uuid), public.open_posts(uuid), public.choose_role(uuid, text, text), public.new_profile() from public, anon, authenticated;
 grant execute on function public.project_json(uuid), public.save_project(jsonb, integer), public.person(uuid), public.developers(),
-  public.my_projects(uuid), public.open_posts(uuid) to service_role;
+  public.my_projects(uuid), public.open_posts(uuid), public.choose_role(uuid, text, text) to service_role;

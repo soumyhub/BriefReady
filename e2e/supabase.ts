@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 /**
  * A stand-in for Supabase, for tests only. The database is real PostgreSQL with our real schema and access rules.
  * Only the web addresses around it are imitated: signup, login, the profiles table and database functions.
+ * Google is imitated too: it says yes at once, and the same browser is always the same person.
  * An email with "confirm" in it behaves as if email confirmation were on.
  */
 const db = new PGlite();
@@ -18,15 +19,15 @@ await db.exec(`
 `);
 await db.exec(readFileSync(new URL("../supabase/schema.sql", import.meta.url), "utf8"));
 
-type User = { id: string; email: string };
+type User = { id: string; email: string; raw_user_meta_data?: object };
 const part = (v: object) => Buffer.from(JSON.stringify(v)).toString("base64url");
-const person = (u: User) => ({ id: u.id, aud: "authenticated", email: u.email, app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() });
+const person = (u: User) => ({ id: u.id, aud: "authenticated", email: u.email, app_metadata: {}, user_metadata: u.raw_user_meta_data ?? {}, created_at: new Date().toISOString() });
 const session = (u: User) => {
   const expires_at = Math.floor(Date.now() / 1000) + 3600;
   const access_token = `${part({ alg: "HS256", typ: "JWT" })}.${part({ sub: u.id, email: u.email, exp: expires_at })}.${part({ test: 1 })}`;
   return { access_token, token_type: "bearer", expires_in: 3600, expires_at, refresh_token: u.id, user: person(u) };
 };
-const users = async (where: string, values: string[]) => (await db.query<User>(`select id, email from auth.users where ${where}`, values)).rows[0];
+const users = async (where: string, values: string[]) => (await db.query<User>(`select id, email, raw_user_meta_data from auth.users where ${where}`, values)).rows[0];
 
 /** Runs one query with the rights that the key and token give. */
 const as = (role: string, uid: string, sql: string, values: unknown[]) => db.transaction(async (tx) => {
@@ -54,6 +55,22 @@ createServer(async (request, response) => {
       await db.query("insert into auth.users (email, password, raw_user_meta_data) values ($1, $2, $3)", [body.email, body.password, body.data]);
       const u = (await users("email = $1", [body.email]))!;
       return send(200, body.email.includes("confirm") ? person(u) : session(u));
+    }
+    if (url.pathname === "/auth/v1/settings") return send(200, { external: { google: true, email: true } });
+    if (url.pathname === "/auth/v1/authorize") {
+      let id = request.headers.cookie?.match(/google-person=([\w-]+)/)?.[1];
+      if (!id) {
+        const email = `google-${crypto.randomUUID()}@example.com`;
+        await db.query("insert into auth.users (email, raw_user_meta_data) values ($1, $2)", [email, { full_name: "Gauri Google", email_verified: true }]);
+        id = (await users("email = $1", [email]))!.id;
+      }
+      const back = new URL(url.searchParams.get("redirect_to")!);
+      back.searchParams.set("code", id);
+      return response.writeHead(302, { location: back.href, "set-cookie": `google-person=${id}; Path=/` }).end();
+    }
+    if (url.pathname === "/auth/v1/token" && url.searchParams.get("grant_type") === "pkce") {
+      const u = body.code_verifier ? await users("id::text = $1", [body.auth_code]) : undefined;
+      return u ? send(200, session(u)) : send(400, { code: 400, error_code: "bad_code_verifier", msg: "Wrong code" });
     }
     if (url.pathname === "/auth/v1/token") {
       const u = url.searchParams.get("grant_type") === "refresh_token" ? await users("id::text = $1", [body.refresh_token]) : await users("email = $1 and password = $2", [body.email, body.password]);

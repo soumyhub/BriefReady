@@ -57,7 +57,7 @@ The browser tests need Google Chrome. They cover computer and phone sizes, and n
 ## What is real and what is a demo
 
 - **Samples:** the AI's reply was prepared earlier and is always labelled "Sample". The checker runs on it for real, including one false claim that it must reject.
-- **Accounts:** real email and password login through Supabase, in [`src/lib/auth.tsx`](src/lib/auth.tsx). Without the Supabase values in `.env.local`, login says that accounts are not ready. The browser tests use a stand-in for Supabase, which runs our real SQL on a small PostgreSQL.
+- **Accounts:** real login through Supabase with email and password, or with Google, in [`src/lib/auth.tsx`](src/lib/auth.tsx). Without the Supabase values in `.env.local`, login says that accounts are not ready. The browser tests use a stand-in for Supabase, which runs our real SQL on a small PostgreSQL.
 - **Projects and open posts:** saved in the database through the routes in [`src/app/api`](src/app/api), so a client and a developer can work on different computers. The server runs the AI, the checker and every rule in [`src/lib/project/engine.ts`](src/lib/project/engine.ts). It never accepts a status from the browser. Pages look for changes every ten seconds.
 
 ## The look
