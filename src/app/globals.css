@@ -119,6 +119,7 @@
 
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: clamp(48px, 2.9em, 58px); padding: 6px 1.35em; border-radius: 12px; background: var(--color-lamp); color: var(--color-dark); font-weight: 600; font-size: var(--text-body); text-align: center; transition: background .15s; }
   .btn:hover:not(:disabled) { background: #ffe08a; }
+  .btn:active:not(:disabled), .tab:active, .link:active { transform: scale(.97); opacity: .85; }
   .btn-line { background: #ffffff14; color: inherit; border: 2px solid currentColor; }
   .btn-line:hover:not(:disabled) { background: #ffffff2e; }
   .link { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
@@ -158,7 +159,8 @@
   }
   /* The last warm light fades into night and comes back, very slowly */
   .dusk { background: linear-gradient(#1b1440c7, #30234b80 34%, #d47b5300 62%); opacity: 0; animation: dusk 90s ease-in-out infinite alternate; }
-  .clouds { background: url(/scene/clouds-1600.webp) 0 8% / 112% auto repeat-x; animation: clouds 260s linear infinite; opacity: .85; }
+  /* Small steps: the clouds are slow, so eight pictures a second look the same and cost much less */
+  .clouds { background: url(/scene/clouds-1600.webp) 0 8% / 112% auto repeat-x; animation: clouds 260s steps(2080) infinite; opacity: .85; }
   .still { transition: filter 1.2s ease; }
   .full { background: var(--palace-full) center / 100% 100%; opacity: 0; transition: opacity 1.8s ease .5s; }
   .stage:not([data-full="true"]) .full { background-image: none; }
@@ -230,6 +232,11 @@
   .lift { transition: transform .25s ease, box-shadow .25s ease; }
   .lift:hover, .lift:focus-within { transform: translateY(-4px); }
   .blocked { border: 1px solid #ff8f7a80; border-radius: 14px; background: linear-gradient(120deg, #8c1f2b80, #3a154059); box-shadow: inset 0 0 34px #ff4a3a2e; }
+  .hint::placeholder { opacity: .55; }
+  /* Slow computers: the same glass colours without the live blur, and fewer things that move (see Pace.tsx) */
+  [data-lite] :is(.card, .tag) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  [data-lite] .card { background: linear-gradient(135deg, #ffffff26, #ffffff0a 42%, #ffffff14), #2b1d57e0; }
+  [data-lite] :is(.clouds, .dusk, .glow) { animation: none !important; }
   .loader > span { animation: lamp 1.75s ease-in-out infinite; }
 
   .rise { animation: rise .35s ease both; }

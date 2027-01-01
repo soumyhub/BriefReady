@@ -47,7 +47,7 @@ export default function Home() {
           return null;
         }} /></div>
       </div>
-      <div className="wrap relative z-10 mt-4 desk:absolute desk:bottom-6 desk:right-0 desk:mt-0"><SoundInvite /></div>
+      <div className={`wrap relative z-10 mt-4 transition-opacity desk:absolute ${near ? "desk:opacity-0" : ""} desk:bottom-6 desk:right-0 desk:mt-0`}><SoundInvite /></div>
     </main>
   );
 }

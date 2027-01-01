@@ -28,4 +28,4 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ["/api/developers", "/api/open-posts", "/api/projects/:path*"] };
+export const config = { matcher: ["/api/developers", "/api/profile", "/api/open-posts", "/api/projects/:path*"] };

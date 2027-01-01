@@ -4,6 +4,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { AccountBar } from "@/components/AccountBar";
 import { Backdrop } from "@/components/environment/Backdrop";
+import { Pace } from "@/components/environment/Pace";
 import { Header } from "@/components/Header";
 import { AuthProvider } from "@/lib/auth";
 import "./globals.css";
@@ -25,6 +26,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
         <NextIntlClientProvider>
           <AuthProvider url={process.env[URL_NAME] ?? ""} publicKey={process.env[KEY_NAME] ?? ""}>
           <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-dark focus:p-3">{t("skip")}</a>
+          <Pace />
           <Backdrop />
           <Header />
           {children}

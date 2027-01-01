@@ -21,16 +21,24 @@ async function call<T>(name: string, args: Record<string, unknown> = {}): Promis
   return data as T;
 }
 
-/** The signed-in person. The token is verified, and the role comes from our own table. */
-export async function currentUser(): Promise<Person> {
+/** The id in the session. The token is verified. */
+async function signedIn() {
   const jar = await cookies();
   // proxy.ts has refreshed the session already, so there is nothing to write here
   const auth = createServerClient(setting(URL_NAME), setting(PUBLIC_KEY), { cookies: { getAll: () => jar.getAll(), setAll() {} } }).auth;
   const { data } = await auth.getClaims();
-  const user = data?.claims.sub ? await call<Person | null>("person", { uid: data.claims.sub }) : null;
+  if (!data?.claims.sub) throw new ApiError("NOT_SIGNED_IN");
+  return data.claims.sub;
+}
+
+/** The signed-in person. The role comes from our own table. */
+export async function currentUser(): Promise<Person> {
+  const user = await call<Person | null>("person", { uid: await signedIn() });
   if (!user) throw new ApiError("NOT_SIGNED_IN");
   return user;
 }
+
+export const chooseRole = async (role: Person["role"], name: string) => call<Person>("choose_role", { uid: await signedIn(), chosen: role, called: name });
 
 export const findPerson = (uid: string) => call<Person | null>("person", { uid });
 export const listDevelopers = () => call<Pick<Person, "id" | "name">[]>("developers");

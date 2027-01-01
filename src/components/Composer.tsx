@@ -30,16 +30,16 @@ export function Composer({ submit, initial = "", check, children }: Props) {
   }
 
   return (
-    <form onChange={() => setError(null)} className={`card p-[clamp(16px,1.7vw,32px)] ${children ? "desk:grid desk:grid-cols-[5fr_6fr] desk:gap-x-8" : ""}`} onSubmit={(e) => { e.preventDefault(); void run(text); }}>
+    <form onChange={() => setError(null)} className={`card has-[textarea:focus-visible]:outline-3 has-[textarea:focus-visible]:outline-lamp p-[clamp(16px,1.7vw,32px)] ${children ? "desk:grid desk:grid-cols-[5fr_6fr] desk:gap-x-8" : ""}`} onSubmit={(e) => { e.preventDefault(); void run(text); }}>
       <div className={children ? "flex flex-col" : ""}>
       <label htmlFor={id} className="sr-only">{t("compose.label")}</label>
       <textarea id={id} value={text} onChange={(e) => { setText(e.target.value); setError(null); }} placeholder={t("compose.hint")} rows={3} aria-describedby={`${id}-note`} aria-invalid={!!error}
-        className={`block w-full resize-none ${children ? "desk:flex-1" : ""} bg-transparent text-lead leading-normal placeholder:text-quiet placeholder:opacity-100 focus-visible:outline-offset-8`} />
+        className={`block w-full resize-none ${children ? "desk:flex-1" : ""} bg-transparent text-lead leading-[1.6] placeholder:text-quiet placeholder:opacity-100 outline-none`} />
       {text && <p className={`text-right text-small ${text.length > MAX_LENGTH ? "text-unclear" : "text-quiet"}`}>{text.length.toLocaleString("en-IN")} / 4,000</p>}
       </div>
       <div>
       {children}
-      <p id={`${id}-note`} className="mt-1 text-small leading-snug text-quiet">{t("compose.privacy")}</p>
+      <p id={`${id}-note`} className="mt-2 border-t border-white/20 pt-2 text-small leading-normal text-quiet">{t("compose.privacy")}</p>
       <div aria-live="polite">
         {error && <p className="mt-3 font-semibold text-unclear">{t(`error.${error}`)}</p>}
         {busy && <div className="mt-3 flex items-center gap-3 font-semibold"><span className="loader flex gap-1" aria-hidden="true">{WINDOWS.map((k, i) => <span key={k} style={{ animationDelay: `${i * 0.17}s` }}><Sign status="confirmed" width={14} /></span>)}</span>{t(`compose.${busy}`)}…</div>}

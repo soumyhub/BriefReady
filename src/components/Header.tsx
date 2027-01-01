@@ -21,7 +21,7 @@ export function Header() {
     : [["/how-it-works", t("how")], ["/login", t("login")]];
   return (
     <header className="wrap relative z-20 grid min-h-[var(--header)] w-full grid-cols-[1fr_auto] items-center gap-x-4 md:flex md:gap-x-6">
-      <Link href="/" className="head text-h2 md:mr-auto" translate="no">BriefReady</Link>
+      <Link href="/" prefetch className="head text-h2 md:mr-auto" translate="no">BriefReady</Link>
       <div role="group" aria-label={t("language")} aria-busy={pending} className="order-4 flex items-center gap-3 md:order-2 md:gap-5">
         {LANGUAGES.map(([id, name, lang]) => (
           <button key={id} type="button" lang={lang} aria-current={id === locale} className="lang text-small md:text-body" onClick={() => {
@@ -39,7 +39,7 @@ export function Header() {
       )}
       <nav className="order-3 flex gap-4 md:order-1 md:gap-6">
         {links.map(([href, name]) => (
-          <Link key={href} href={href} aria-current={path === href ? "page" : undefined} className="inline-flex min-h-11 items-center whitespace-nowrap font-semibold max-md:text-small hover:underline aria-[current=page]:underline underline-offset-8">{name}</Link>
+          <Link key={href} href={href} prefetch aria-current={path === href ? "page" : undefined} className="inline-flex min-h-11 items-center whitespace-nowrap font-semibold max-md:text-small hover:underline aria-[current=page]:underline underline-offset-8">{name}</Link>
         ))}
       </nav>
     </header>

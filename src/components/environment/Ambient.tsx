@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
+import { isLite } from "./Pace";
 import { VIEWS, type View, type ViewName } from "../haveli/views";
 
 const FRAMES = 24, CELL_W = 270, CELL_H = 177, COLUMNS = 6;
@@ -7,7 +8,10 @@ const FRAMES = 24, CELL_W = 270, CELL_H = 177, COLUMNS = 6;
 const STEP = 91 / 360, CYCLE = 1.7;
 const random = (seed: number) => () => { seed = (Math.imul(seed ^ (seed >>> 15), 2246822507) + 0x9e3779b9) | 0; return ((seed ^ (seed >>> 13)) >>> 0) / 4294967296; };
 
-function painter(view: View, camel: HTMLImageElement | null, few: boolean) {
+/** A small meteor shower comes every METEOR_GAP seconds: a few thin, faint lines in the open sky. */
+const METEOR_GAP = 12, METEOR_TIME = 1.1;
+
+function painter(view: View, camel: HTMLImageElement | null, mist: HTMLImageElement | null, few: boolean) {
   const r = random(11), [sx, sy, ex, ey] = view.sky;
   const stars = Array.from({ length: few ? 14 : 34 }, () => ({ x: sx + r() * (ex - sx), y: sy + r() * r() * (ey - sy), s: 0.6 + r() * 1.1, p: r() * 6.3, v: 0.5 + r() }));
   const dust = Array.from({ length: few ? 8 : 26 }, () => ({ x: r() * view.w, y: view.h * (0.35 + r() * 0.6), s: 1 + r() * 1.6, p: r(), v: 0.02 + r() * 0.03 }));
@@ -16,6 +20,16 @@ function painter(view: View, camel: HTMLImageElement | null, few: boolean) {
     c.clearRect(0, 0, view.w, view.h);
     c.fillStyle = "#fff1de";
     for (const s of stars) { c.globalAlpha = 0.18 + 0.55 * (0.5 + 0.5 * Math.sin(t * s.v + s.p)); c.beginPath(); c.arc(s.x, s.y, s.s, 0, 7); c.fill(); }
+
+    const shower = Math.floor(t / METEOR_GAP), luck = random(shower * 7919 + 3), [ml, mt, mr, mb] = view.sky;
+    for (let i = 0, n = few ? 2 : 3 + Math.floor(luck() * 3); i < n; i++) {
+      const k = (t % METEOR_GAP - 3 - i * 0.45 - luck() * 0.5) / METEOR_TIME, x = ml + (0.25 + luck() * 0.75) * (mr - ml), y = mt + luck() * 0.45 * (mb - mt), long = (0.16 + luck() * 0.14) * Math.min(mr - ml, 760);
+      if (k <= 0 || k >= 1) continue;
+      const hx = x - k * long * 2.1, hy = y + k * long * 1.05, tail = long * 0.62 * Math.min(1, k * 3), g = c.createLinearGradient(hx, hy, hx + tail, hy - tail / 2);
+      g.addColorStop(0, "#fffaf0"); g.addColorStop(1, "#cfd6ff00");
+      c.globalAlpha = 0.5 * Math.sin(k * Math.PI); c.strokeStyle = g; c.lineWidth = 1.5; c.lineCap = "round";
+      c.beginPath(); c.moveTo(hx, hy); c.lineTo(hx + tail, hy - tail / 2); c.stroke();
+    }
 
     c.globalAlpha = 1;
     view.flags.forEach(([top, bottom, tip], i) => {
@@ -38,6 +52,14 @@ function painter(view: View, camel: HTMLImageElement | null, few: boolean) {
       c.restore();
     }
 
+    // December mist, pushed along by gusts of wind. Two strips at different speeds look deep.
+    if (mist) for (const [share, high, speed, alpha] of few ? MIST.slice(1) : MIST) {
+      const h = view.h * high, w = Math.max(view.w * 1.15, h * 4), gust = Math.sin(t * 0.21 + speed) * 46 + Math.sin(t * 0.57) * 12;
+      const x = -((t * speed + gust + w * 4) % w);
+      c.globalAlpha = alpha * (0.82 + 0.18 * Math.sin(t * 0.33 + speed));
+      for (let k = 0; k < 2; k++) c.drawImage(mist, x + k * w, view.h * share, w + 1, h);
+    }
+
     c.globalCompositeOperation = "lighter";
     const glow = (x: number, y: number, s: number, a: number) => { c.globalAlpha = Math.max(0, Math.min(1, a)); c.drawImage(spark(), x - s, y - s, s * 2, s * 2); };
     if (view.lamp) for (let i = 0; i < view.lamps; i++) { const [x, ly] = view.lamp(i); glow(x, ly, 9, 0.28 + 0.2 * Math.sin(t * (5 + (i % 5)) + i * 2.3) * Math.sin(t * 1.7 + i)); }
@@ -52,6 +74,9 @@ function painter(view: View, camel: HTMLImageElement | null, few: boolean) {
   };
 }
 
+/** Top edge and height as a share of the picture, speed in pixels a second, strength. */
+const MIST = [[0.5, 0.34, 15, 0.3], [0.64, 0.42, 30, 0.42]] as const;
+
 let dot: HTMLCanvasElement | undefined;
 function spark() {
   if (dot) return dot;
@@ -63,8 +88,8 @@ function spark() {
 }
 
 /**
- * The living evening: flags, stars, lamps, dust, fireflies and the camel, on one canvas.
- * It draws 30 times a second, stops when it is out of sight, and shows one still picture for reduced motion.
+ * The living evening: flags, stars, meteors, mist, lamps, dust, fireflies and the camel, on one canvas.
+ * It draws 25 times a second, stops when it is out of sight, and shows one still picture for reduced motion.
  */
 export function Ambient({ view: name, celebrate = false, className = "" }: { view: ViewName; celebrate?: boolean; className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -76,9 +101,10 @@ export function Ambient({ view: name, celebrate = false, className = "" }: { vie
     const view: View = VIEWS[name], still = matchMedia("(prefers-reduced-motion: reduce)");
     let seen = false, frame = 0, last = 0, clock = 0, since = -1, slow = 0;
     let few = innerWidth < 700 || (navigator.hardwareConcurrency ?? 8) <= 4;
-    let paint = painter(view, null, few), image: HTMLImageElement | null = null;
+    let paint = painter(view, null, null, few), image: HTMLImageElement | null = null, mist: HTMLImageElement | null = null;
+    const redo = () => { paint = painter(view, image?.complete ? image : null, mist?.complete ? mist : null, few); };
     const size = () => {
-      const width = Math.min(1700, canvas.clientWidth * Math.min(devicePixelRatio, 1.5));
+      const width = Math.min(1440, canvas.clientWidth * Math.min(devicePixelRatio, 1.25));
       if (!width) return;
       canvas.width = width; canvas.height = (width * view.h) / view.w;
       c.setTransform(width / view.w, 0, 0, width / view.w, 0, 0);
@@ -87,23 +113,23 @@ export function Ambient({ view: name, celebrate = false, className = "" }: { vie
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
       const gap = now - last;
-      if (gap < 31) return;
+      if (gap < (isLite() ? 62 : 40)) return;
       last = now; clock += Math.min(gap, 100) / 1000;
       if (party.current && since < 0) since = clock; else if (!party.current) since = -1;
       const start = performance.now();
       paint(c, clock, since < 0 ? -1 : clock - since);
       // A slow device keeps the camel and the flags, with fewer sparks
-      if (!few && performance.now() - start > 9 && ++slow > 20) { few = true; paint = painter(view, image, true); }
+      if (!few && performance.now() - start > 9 && ++slow > 20) { few = true; redo(); }
     };
     const run = () => {
       cancelAnimationFrame(frame);
       if (seen && !document.hidden && !still.matches) frame = requestAnimationFrame(tick); else paint(c, clock, -1);
     };
-    const look = new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen && view.camel && !image) load(); run(); });
+    const look = new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen && !mist) load(); run(); });
     const load = () => {
-      const picture = image = new Image();
-      picture.onload = () => { paint = painter(view, picture, few); run(); };
-      picture.src = "/scene/camel-1620.webp";
+      const done = () => { redo(); run(); };
+      mist = new Image(); mist.onload = done; mist.src = "/scene/mist-1024.webp";
+      if (view.camel) { image = new Image(); image.onload = done; image.src = "/scene/camel-1620.webp"; }
     };
     const resize = new ResizeObserver(size);
     look.observe(canvas); resize.observe(canvas);
