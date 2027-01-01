@@ -7,7 +7,7 @@ import { ClarityMeter } from "./haveli/ClarityMeter";
 import { CopyButton, Sign, StatusWord } from "./ui";
 
 /** The editable brief. Unproven details are always written as "To be confirmed". */
-export function Brief({ points, title, note, onEdit }: { points: Point[]; title?: string; note: string; onEdit: (id: string, value: string) => void }) {
+export function Brief({ points, title, note, onEdit }: { points: Point[]; title?: string; note: string; onEdit: (id: string, value: string) => void | Promise<boolean> }) {
   const t = useTranslations();
   const [editing, setEditing] = useState<string | null>(null);
   const [value, setValue] = useState("");
@@ -22,29 +22,29 @@ export function Brief({ points, title, note, onEdit }: { points: Point[]; title?
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-[30px]">{t("brief.title")}</h2>
-        <CopyButton text={asText} className="btn !min-h-11 !px-5 !text-[17px]">{t("brief.copy")}</CopyButton>
+        <h2 className="text-h2">{t("brief.title")}</h2>
+        <CopyButton text={asText} className="btn !min-h-11 !px-5 !text-small">{t("brief.copy")}</CopyButton>
       </div>
-      <p className="mt-2 text-[16px] text-quiet">{note}</p>
-      <ClarityMeter points={points} className="mt-4" />
+      <p className="mt-2 low:mt-0 text-small text-quiet">{note}</p>
+      <ClarityMeter points={points} className="mt-4 low:mt-2" />
       {([["agreed", rows.filter((p) => p.status === "confirmed")], ["open", rows.filter((p) => p.status !== "confirmed")]] as const).map(([group, list]) => list.length > 0 && (
-      <section key={group} className="mt-5">
-      <h3 className={`text-[22px] ${group === "agreed" ? "text-ok" : "text-unclear"}`}>{t(`brief.${group}`)} ({list.length})</h3>
-      <ul className="mt-1.5">
+      <section key={group} className="mt-5 low:mt-2.5">
+      <h3 className={`text-lead ${group === "agreed" ? "text-ok" : "text-unclear"}`}>{t(`brief.${group}`)} ({list.length})</h3>
+      <ul className="mt-1.5 desk:grid desk:grid-cols-2 desk:gap-x-8">
         {list.map((p) => (
-          <li key={p.id} className="flex gap-4 border-t border-white/25 py-3.5">
+          <li key={p.id} className="flex gap-4 border-t border-white/25 py-3.5 low:py-1.5">
             <span className="pt-1"><Sign status={p.status} width={24} /></span>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4"><span className="font-semibold text-quiet">{t(`field.${p.fieldKey}`)}</span><StatusWord status={p.status} /></div>
               {editing === p.id ? (
-                <form className="mt-1 grid gap-2" onSubmit={(e) => { e.preventDefault(); onEdit(p.id, value); setEditing(null); }}>
+                <form className="mt-1 grid gap-2" onSubmit={async (e) => { e.preventDefault(); if ((await onEdit(p.id, value)) !== false) setEditing(null); }}>
                   <textarea autoFocus className="field" rows={2} maxLength={1000} aria-label={t(`field.${p.fieldKey}`)} value={value} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setEditing(null); }} />
-                  <div className="flex gap-5"><button className="btn !min-h-11 !px-5 !text-[17px]">{t("brief.save")}</button><button type="button" className="link" onClick={() => setEditing(null)}>{t("brief.cancel")}</button></div>
+                  <div className="flex gap-5"><button className="btn !min-h-11 !px-5 !text-small">{t("brief.save")}</button><button type="button" className="link" onClick={() => setEditing(null)}>{t("brief.cancel")}</button></div>
                 </form>
               ) : (
                 <>
-                  <p className="head break-words text-[21px]" lang="und">{p.value ?? <span className="text-old">{t("status.toConfirm")}</span>}</p>
-                  <div className="flex flex-wrap items-center justify-between gap-x-4 text-[16px] text-quiet">
+                  <p className="head break-words text-lead" lang="und">{p.value ?? <span className="text-old">{t("status.toConfirm")}</span>}</p>
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 text-small text-quiet">
                     <span className="min-w-0 break-words">{p.reason ? t(`reason.${p.reason}`) : `${t("brief.proof")}: “${p.quote}”`}</span>
                     <button type="button" className="link" aria-label={`${t("brief.edit")}: ${t(`field.${p.fieldKey}`)}`} onClick={() => { setEditing(p.id); setValue(p.value ?? ""); }}>{t("brief.edit")}</button>
                   </div>

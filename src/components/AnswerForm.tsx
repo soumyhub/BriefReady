@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import type { Question } from "@/lib/review/types";
 
 /** One question, answered in the client's own words. */
-export function AnswerForm({ question, onAnswer }: { question: Question; onAnswer: (text: string) => void }) {
+export function AnswerForm({ question, busy = false, onAnswer }: { question: Question; busy?: boolean; onAnswer: (text: string) => void }) {
   const t = useTranslations("questions");
   const id = useId();
   const [choice, setChoice] = useState("");
@@ -21,14 +21,14 @@ export function AnswerForm({ question, onAnswer }: { question: Question; onAnswe
             return (
               <label key={o} className="pick">
                 <input type="radio" name={id} value={o} checked={choice === o} onChange={() => setChoice(o)} />
-                <span><span className="head block text-[21px]">{o === "own" ? t("other") : name}</span>{rest.length > 0 && <span className="block text-[16px] text-quiet">{rest.join(": ")}</span>}</span>
+                <span><span className="head block text-lead">{o === "own" ? t("other") : name}</span>{rest.length > 0 && <span className="block text-small text-quiet">{rest.join(": ")}</span>}</span>
               </label>
             );
           })}
         </fieldset>
       )}
       {free && <textarea className="field" rows={2} maxLength={1000} aria-label={t("write")} placeholder={t("write")} value={own} onChange={(e) => setOwn(e.target.value)} />}
-      <button className="btn justify-self-start" disabled={!answer.trim()}>{t("save")}</button>
+      <button className="btn justify-self-start" disabled={busy || !answer.trim()}>{t("save")}</button>
     </form>
   );
 }

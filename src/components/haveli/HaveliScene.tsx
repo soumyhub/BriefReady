@@ -122,8 +122,8 @@ export function WindowLabel({ field, status }: { field: FieldKey; status: Status
   const t = useTranslations();
   return (
     <span className="tag min-w-full px-1 pb-[7px] pt-1.5 text-center leading-tight transition-[filter] group-hover:brightness-125 group-aria-pressed:outline-3 group-aria-pressed:outline-lamp">
-      <b className="block whitespace-nowrap text-[17px] font-semibold">{t(`field.${field}`)}</b>
-      <span className={`block whitespace-nowrap text-[16px] font-semibold ${TONE[status]}`}>{t(`status.${status}`)}</span>
+      <b className="block whitespace-nowrap text-[17px] low:text-[clamp(13px,2.1vh,17px)] font-semibold">{t(`field.${field}`)}</b>
+      <span className={`block whitespace-nowrap text-[16px] low:text-[clamp(13px,2vh,16px)] font-semibold ${TONE[status]}`}>{t(`status.${status}`)}</span>
     </span>
   );
 }

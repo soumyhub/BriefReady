@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useTransition } from "react";
 import { FullScreen } from "./FullScreen";
 import { SoundControls } from "./audio/SoundControls";
-import { useDemo } from "@/lib/data/projects";
+import { useAuth } from "@/lib/auth";
 
 const LANGUAGES = [["en", "EN", "en"], ["hi", "हिन्दी", "hi"], ["hinglish", "Hinglish", "hi-Latn"]] as const;
 
@@ -15,32 +15,33 @@ export function Header() {
   const router = useRouter();
   const path = usePathname();
   const [pending, start] = useTransition();
-  const { user } = useDemo();
+  const { user, signOut } = useAuth();
   const links = user
     ? [["/dashboard", t("dashboard")], ["/open", t("open")]]
     : [["/how-it-works", t("how")], ["/login", t("login")]];
   return (
-    <header className="relative z-20 flex min-h-[88px] w-full flex-wrap items-center justify-between gap-x-2 desk:gap-x-6 px-[22px] desk:px-16">
-      <Link href="/" className="head text-[26px] desk:text-[32px]" translate="no">BriefReady</Link>
-      <div className="flex items-center gap-1 desk:order-2 desk:gap-3">
-      <div role="group" aria-label={t("language")} aria-busy={pending} className="flex gap-3 min-[390px]:gap-4 desk:gap-6">
+    <header className="wrap relative z-20 grid min-h-[var(--header)] w-full grid-cols-[1fr_auto] items-center gap-x-4 md:flex md:gap-x-6">
+      <Link href="/" className="head text-h2 md:mr-auto" translate="no">BriefReady</Link>
+      <div role="group" aria-label={t("language")} aria-busy={pending} className="order-4 flex items-center gap-3 md:order-2 md:gap-5">
         {LANGUAGES.map(([id, name, lang]) => (
-          <button key={id} type="button" lang={lang} aria-current={id === locale} className="tab text-[17px] desk:text-[18px]" onClick={() => {
+          <button key={id} type="button" lang={lang} aria-current={id === locale} className="lang text-small md:text-body" onClick={() => {
             document.cookie = `locale=${id};path=/;max-age=31536000;samesite=lax`;
             start(() => router.refresh());
           }}>{name}</button>
         ))}
       </div>
-      <FullScreen />
-      </div>
-      <div className="flex w-full items-center justify-between desk:contents">
-      <nav className="flex gap-6 desk:order-1 desk:ml-auto">
+      <div className="order-2 -mr-2.5 flex justify-self-end items-center md:order-3"><FullScreen /><SoundControls /></div>
+      {user && (
+        <div className="order-5 flex items-center gap-4 border-l border-white/30 pl-5 text-small max-desk:hidden">
+          <b className="max-w-[9em] truncate" title={user.name}>{user.name}</b>
+          <button type="button" className="link" onClick={async () => { await signOut(); router.push("/"); }}>{t("logout")}</button>
+        </div>
+      )}
+      <nav className="order-3 flex gap-4 md:order-1 md:gap-6">
         {links.map(([href, name]) => (
-          <Link key={href} href={href} aria-current={path === href ? "page" : undefined} className="inline-flex min-h-11 items-center font-semibold hover:underline aria-[current=page]:underline underline-offset-8">{name}</Link>
+          <Link key={href} href={href} aria-current={path === href ? "page" : undefined} className="inline-flex min-h-11 items-center whitespace-nowrap font-semibold max-md:text-small hover:underline aria-[current=page]:underline underline-offset-8">{name}</Link>
         ))}
       </nav>
-      <SoundControls />
-      </div>
     </header>
   );
 }

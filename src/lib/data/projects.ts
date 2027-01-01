@@ -1,55 +1,63 @@
 "use client";
-import * as engine from "../project/engine";
-import type { Person, Project, Role } from "../project/engine";
-import { review } from "../review";
-import { SAMPLES, type SampleId } from "../samples";
-import { createStore } from "./store";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { isCode, type ErrorCode } from "../errors";
+import type { Project } from "../project/engine";
+import type { Locale } from "../review/types";
+
+/** The only file that talks to our project routes. */
+type Reply<T> = { data: T; error?: undefined } | { data?: undefined; error: ErrorCode };
+
+async function call<T>(path: string, method = "GET", body?: object): Promise<Reply<T>> {
+  try {
+    const response = await fetch(path, { method, headers: body && { "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
+    const data = await response.json();
+    return response.ok ? { data } : { error: isCode(data?.error?.code) ? data.error.code : "FAILED" };
+  } catch {
+    return { error: "FAILED" };
+  }
+}
+
+type ProjectReply = Promise<Reply<{ project: Project }>>;
+const at = (id: string, rest = "") => `/api/projects/${id}${rest}`;
+export const createProject = (body: { title: string; text: string; locale: Locale; developerId: string | null }): ProjectReply => call("/api/projects", "POST", body);
+export const claimPost = (id: string): ProjectReply => call(at(id, "/claim"), "POST");
+export const sendQuestions = (id: string, questions: { id: string; text: string }[]): ProjectReply => call(at(id, "/questions/send"), "POST", { questions });
+export const reply = (id: string, questionId: string, text: string, locale: Locale): ProjectReply => call(at(id, `/questions/${questionId}/reply`), "POST", { text, locale });
+export const editPoint = (id: string, pointId: string, value: string, locale: Locale): ProjectReply => call(at(id, `/points/${pointId}`), "PATCH", { value, locale });
+export const approve = (id: string, version: number): ProjectReply => call(at(id, "/approve"), "POST", { version });
+
+const EVERY_MS = 10_000;
 
 /**
- * Demo data source: everything is saved in this browser only.
- * The Supabase version replaces this one file. It must run the same engine functions on the
- * server, because in the browser a visitor could change their own copy.
+ * Reads one address, and reads it again every ten seconds and when the tab comes back, so both sides see each other's work.
+ * A null path waits. An answer that started before a newer change is thrown away.
  */
-export const DEMO: Record<Role, Person> = {
-  client: { id: "demo-client", name: "Demo client", role: "client" },
-  developer: { id: "demo-developer", name: "Demo developer", role: "developer" },
-};
+export function useRemote<T>(path: string | null) {
+  const [state, setState] = useState<{ path: string | null; data?: T; error?: ErrorCode }>({ path: null });
+  const turn = useRef(0);
 
-type State = { role: Role | null; projects: Project[]; seeded: boolean };
-const store = createStore<State>("briefready-demo", () => localStorage, { role: null, projects: [], seeded: false });
+  const set = useCallback((data: T) => { turn.current++; setState({ path, data }); }, [path]);
+  const refresh = useCallback(async () => {
+    if (!path) return;
+    const mine = ++turn.current;
+    const { data, error } = await call<T>(path);
+    if (mine !== turn.current) return;
+    setState((old) => {
+      const before = old.path === path ? old.data : undefined;
+      // A short network problem keeps the last good copy on screen
+      if (error) return { path, data: error === "FAILED" ? before : undefined, error };
+      return before && !old.error && JSON.stringify(before) === JSON.stringify(data) ? old : { path, data };
+    });
+  }, [path]);
 
-const POSTS: [SampleId, string][] = [["bakery", "Bakery website"], ["hinglish", "Kapdon ki dukaan"], ["clear", "Restaurant website"]];
-const seed = () => POSTS.map(([id, title]) => {
-  const { text, claims } = SAMPLES[id];
-  return engine.createProject({ title, text, client: DEMO.client, developer: null, locale: "en", result: review(text, claims, "en", "sample") });
-});
+  useEffect(() => {
+    void refresh();
+    const look = () => { if (!document.hidden) void refresh(); };
+    const timer = setInterval(look, EVERY_MS);
+    document.addEventListener("visibilitychange", look);
+    return () => { turn.current++; clearInterval(timer); document.removeEventListener("visibilitychange", look); };
+  }, [refresh]);
 
-export function useDemo() {
-  const state = store.use();
-  return { ready: state !== undefined, user: state?.role ? DEMO[state.role] : null, projects: state?.projects ?? [] };
-}
-
-export function signIn(role: Role) {
-  const s = store.read();
-  store.set({ role, projects: s.seeded ? s.projects : seed(), seeded: true });
-}
-export const signOut = () => store.set({ ...store.read(), role: null });
-
-export function addProject(input: Omit<Parameters<typeof engine.createProject>[0], "client">) {
-  const p = engine.createProject({ ...input, client: DEMO.client });
-  const s = store.read();
-  store.set({ ...s, projects: [p, ...s.projects] });
-  return p;
-}
-
-/** Runs one project rule on the newest saved copy. Returns an error code when the rule says no. */
-export function change(id: string, rule: (p: Project) => Project): engine.ErrorCode | null {
-  const s = store.read();
-  try {
-    store.set({ ...s, projects: s.projects.map((p) => (p.id === id ? rule(p) : p)) });
-    return null;
-  } catch (e) {
-    if (e instanceof engine.RuleError) return e.code;
-    throw e;
-  }
+  const fresh = state.path === path ? state : { data: undefined, error: undefined };
+  return { data: fresh.data, error: fresh.error, set, refresh };
 }

@@ -12,9 +12,9 @@ export function Detail({ points, field }: { points: Point[]; field: FieldKey }) 
       {points.filter((p) => p.fieldKey === field).map((p, i) => (
         <div key={p.id} className={i ? "mt-3 border-t border-white/25 pt-3" : ""}>
           <div className="flex items-baseline justify-between gap-4">
-            <span className="head text-[25px]">{i ? "" : t(`field.${field}`)}</span><StatusWord status={p.status} />
+            <span className="head text-h2">{i ? "" : t(`field.${field}`)}</span><StatusWord status={p.status} />
           </div>
-          {p.quote && <p className="head mt-1 break-words text-[22px]" lang="und" translate="no"><span className={p.status === "confirmed" ? "proof" : "vague"}>{p.quote}</span></p>}
+          {p.quote && <p className="head mt-1 break-words text-lead" lang="und" translate="no"><span className={p.status === "confirmed" ? "proof" : "vague"}>{p.quote}</span></p>}
           <p className="mt-1.5 text-quiet">{p.reason ? t(`reason.${p.reason}`) : t(p.source === "reply" ? "review.clientAnswer" : "review.clientWords")}</p>
         </div>
       ))}
@@ -29,7 +29,7 @@ export function WindowStrip({ points, selected, onSelect }: { points: Point[]; s
     <div role="group" aria-label={t("review.details")} className="flex justify-between gap-1">
       {WINDOWS.map((k) => {
         const s = fieldStatus(points, k);
-        return <button key={k} type="button" aria-pressed={k === selected} aria-label={`${t(`field.${k}`)}, ${t(`status.${s}`)}`} onClick={() => onSelect(k)} className="pane flex h-[62px] min-w-11 flex-1 items-center justify-center aria-pressed:outline-3 aria-pressed:outline-lamp"><Sign status={s} width={28} /></button>;
+        return <button key={k} type="button" aria-pressed={k === selected} aria-label={`${t(`field.${k}`)}, ${t(`status.${s}`)}`} onClick={() => onSelect(k)} className="pane flex h-[clamp(50px,4.4vw,72px)] low:h-[7vh] min-w-0 flex-1 items-center justify-center aria-pressed:outline-3 aria-pressed:outline-lamp"><Sign status={s} width={28} /></button>;
       })}
     </div>
   );

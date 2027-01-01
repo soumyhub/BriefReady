@@ -2,17 +2,30 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
-import { useDemo } from "@/lib/data/projects";
+import { useAuth } from "@/lib/auth";
+import type { ErrorCode } from "@/lib/errors";
 import type { Person } from "@/lib/project/engine";
 
 /** A signed-in page: heading, content, and a clear way forward for visitors who are not signed in. */
-export function MemberPage({ title, children }: { title?: string; children: (user: Person) => ReactNode }) {
+export function MemberPage({ title, action, fit = false, children }: { title?: string; /** The main button, next to the heading. */ action?: ReactNode; /** On computers the page is exactly one screen high, and only long lists scroll inside their card. */ fit?: boolean; children: (user: Person) => ReactNode }) {
   const t = useTranslations();
-  const { ready, user } = useDemo();
+  const { ready, user, problem } = useAuth();
   return (
-    <main id="main" className="mx-auto min-h-[72svh] max-w-[1440px] px-4 pb-10 pt-3 desk:px-16">
-      {title && <h1 className="mb-5 px-1.5 text-[38px] desk:px-0 desk:text-[56px]">{title}<span className="painted mt-2 block max-w-[276px]" aria-hidden="true" /></h1>}
-      {!ready ? null : user ? children(user) : <div className="card max-w-lg p-7"><p className="mb-4">{t("login.needed")}</p><Link className="btn" href="/login">{t("nav.login")}</Link></div>}
+    <main id="main" className={`wrap min-h-[72svh] pb-6 pt-3 ${fit ? "desk:h-[calc(100svh-var(--header))] desk:min-h-[500px] desk:flex-none! desk:pb-4 desk:pt-1" : ""}`}>
+      {title && <div className="mb-4 low:mb-2.5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3"><h1 className="text-title">{title}<span className="painted mt-1.5 block w-[184px]" aria-hidden="true" /></h1>{action}</div>}
+      {!ready ? null : user ? children(user) : <div className="card max-w-lg p-7"><p className="mb-4">{problem ? t(`say.${problem}`) : t("login.needed")}</p><Link className="btn" href="/login">{t("nav.login")}</Link></div>}
     </main>
+  );
+}
+
+/** What a page shows while its data is on the way, or when it did not arrive. */
+export function Waiting({ error, retry }: { error?: ErrorCode; retry: () => void }) {
+  const t = useTranslations();
+  if (!error) return <p role="status" className="text-quiet">{t("work.loading")}</p>;
+  return (
+    <div className="card mt-6 max-w-lg p-7">
+      <p role="alert" className="mb-4">{t(`error.${error}`)}</p>
+      {error === "NOT_ALLOWED" ? <Link className="btn" href="/dashboard">{t("nav.dashboard")}</Link> : error === "NOT_SIGNED_IN" ? <Link className="btn" href="/login">{t("nav.login")}</Link> : <button type="button" className="btn" onClick={retry}>{t("compose.again")}</button>}
+    </div>
   );
 }

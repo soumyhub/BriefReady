@@ -37,7 +37,7 @@ export function SoundControls() {
   }, [open]);
 
   return (
-    <div ref={root} className="relative desk:order-3 desk:-ml-3 desk:-mr-3" onKeyDown={(e) => { if (e.key === "Escape") { setOpen(false); root.current?.querySelector("button")?.focus(); } }}>
+    <div ref={root} className="relative" onKeyDown={(e) => { if (e.key === "Escape") { setOpen(false); root.current?.querySelector("button")?.focus(); } }}>
       <button type="button" aria-expanded={open} aria-label={t(on ? "settingsOn" : "settingsOff")} title={t(on ? "settingsOn" : "settingsOff")} className="flex size-11 items-center justify-center rounded-lg hover:bg-white/15" onClick={() => setOpen(!open)}><Speaker on={on} /></button>
       {open && s && (
         <div className="card rise absolute right-0 top-12 z-40 grid w-[270px] gap-1 p-4 [text-shadow:none]" role="group" aria-label={t("title")}>

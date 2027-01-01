@@ -24,10 +24,10 @@ export function Original({ text, points, selected, big, onPick }: { text: string
     else parts.push({ text: text.slice(from, cuts[i + 1]), look, field });
   });
   const first = parts.findIndex((p) => p.look === "proof");
-  const size = !big || text.length > 260 ? "text-[21px] leading-[1.6]" : text.length > 90 ? "text-[27px] leading-[1.5]" : "text-[32px] leading-[1.45] desk:text-[min(40px,4.6svh)]";
+  const size = !big || text.length > 260 ? "text-lead leading-[1.6]" : text.length > 90 ? "text-quote leading-[1.45]" : "text-quote leading-[1.45]";
   return (
     <div>
-      <div className="flex flex-wrap justify-between gap-x-4"><h2 className="!font-sans !font-semibold !leading-normal">{t("review.wrote")}</h2><span className="text-[16px] text-quiet">{t("review.locked")}</span></div>
+      <div className="flex flex-wrap justify-between gap-x-4"><h2 className="!font-sans !font-semibold !leading-normal">{t("review.wrote")}</h2><span className="text-small text-quiet">{t("review.locked")}</span></div>
       <p lang="und" translate="no" className={`head mt-2 whitespace-pre-wrap break-words ${size}`}>
         {parts.map((p, i) => {
           if (!p.look || !p.field) return <Fragment key={i}>{p.text}</Fragment>;

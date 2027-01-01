@@ -59,7 +59,7 @@ export function CopyButton({ text, children, className = "btn" }: { text: () => 
 /** Tabs that follow the arrow keys. */
 export function Tabs<T extends string>({ items, value, onChange, label, className = "" }: { items: { id: T; label: string; phoneOnly?: boolean }[]; value: T; onChange: (id: T) => void; label: string; className?: string }) {
   return (
-    <div role="tablist" aria-label={label} className={`flex gap-6 overflow-x-auto ${className}`} onKeyDown={(e) => {
+    <div role="tablist" aria-label={label} className={`tabs ${className}`} onKeyDown={(e) => {
       const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
       if (!step) return;
       const tabs = [...e.currentTarget.querySelectorAll<HTMLElement>("[role=tab]")].filter((b) => b.offsetParent);

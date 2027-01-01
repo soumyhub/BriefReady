@@ -13,7 +13,7 @@ export function ClarityMeter({ points, width = 24, signs = true, className = "" 
   return (
     <div className={`flex flex-wrap items-center gap-x-4 gap-y-1.5 ${className}`}>
       {signs && <Signs points={points} width={width} />}
-      <p className="leading-tight"><b className="font-semibold">{t("count", { open: n, all })}</b><span className="block text-[16px] text-quiet">{t(line)}</span></p>
+      <p className="leading-tight"><b className="font-semibold">{t("count", { open: n, all })}</b><span className="block text-small text-quiet">{t(line)}</span></p>
     </div>
   );
 }
