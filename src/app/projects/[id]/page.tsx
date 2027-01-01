@@ -5,10 +5,12 @@ import { useEffect, useRef, useState } from "react";
 import { play } from "@/components/audio/sound";
 import { AnswerForm } from "@/components/AnswerForm";
 import { Brief } from "@/components/Brief";
+import { Chat } from "@/components/Chat";
 import { Detail, WindowStrip } from "@/components/Detail";
 import { ClarityMeter } from "@/components/haveli/ClarityMeter";
 import { Original } from "@/components/Original";
 import { MemberPage, Waiting } from "@/components/Page";
+import { Rate } from "@/components/Rate";
 import { RejectedList } from "@/components/Rejected";
 import { Sign, StatusWord, Tabs } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
@@ -18,7 +20,7 @@ import * as engine from "@/lib/project/engine";
 import { MUST_KNOW, WINDOWS, fieldStatus } from "@/lib/review/fields";
 import type { FieldKey, Locale } from "@/lib/review/types";
 
-type Tab = "review" | "questions" | "brief" | "history";
+type Tab = "review" | "questions" | "brief" | "chat" | "history";
 
 export default function Workspace() {
   const t = useTranslations();
@@ -56,7 +58,7 @@ export default function Workspace() {
               <p className="my-1.5 flex flex-wrap gap-2 text-small font-semibold"><span className={`chip ${p.status === "approved" ? "text-ok" : p.status === "waiting_for_client" ? "text-unclear" : ""}`}>{t(`dash.${p.status}`)}</span><span className="chip">{t("work.version", { n: p.version })}</span>{p.sample && <span className="chip text-lamp">{t("review.sampleLabel")}</span>}</p></div>
               {p.sample && <p className=" text-small text-quiet">{t("review.sampleNote")}</p>}
               <Tabs label={p.title} className="my-3 low:my-2 flex-none" value={tab} onChange={setTab} items={[
-                { id: "review", label: t("review.title") }, { id: "questions", label: t("review.tabQuestions") }, { id: "brief", label: t("review.tabBrief") }, { id: "history", label: t("work.history") },
+                { id: "review", label: t("review.title") }, { id: "questions", label: t("review.tabQuestions") }, { id: "brief", label: t("review.tabBrief") }, { id: "chat", label: t("chat.title") }, { id: "history", label: t("work.history") },
               ]} />
               {tab === "review" && (
                 <div className="-m-1 grid grid-cols-[minmax(0,1fr)] content-start gap-4 p-1 desk:min-h-0 desk:grid-cols-2 desk:gap-3 desk:overflow-y-auto">
@@ -67,6 +69,7 @@ export default function Workspace() {
               )}
               {tab === "questions" && <div className="card desk:min-h-0 desk:overflow-y-auto p-[clamp(14px,1.8vw,32px)] low:px-5 low:py-3.5"><Questions p={p} me={me} act={act} busy={busy} /></div>}
               {tab === "brief" && <div className="card desk:min-h-0 desk:overflow-y-auto p-[clamp(14px,1.8vw,32px)] low:px-5 low:py-3.5"><Brief title={p.title} points={p.points} note={t(me.role === "client" ? "brief.noteClient" : "brief.note")} onEdit={(pointId, value) => act(() => api.editPoint(p.id, pointId, value, locale))} /></div>}
+              {tab === "chat" && <div className="card p-[clamp(14px,1.8vw,32px)] desk:min-h-0 desk:flex-1 low:px-5 low:py-3.5"><Chat p={p} me={me} /></div>}
               {tab === "history" && <div className="card desk:min-h-0 desk:overflow-y-auto px-[clamp(14px,1.8vw,32px)] py-2"><History p={p} /></div>}
             </div>
             {error && <p role="alert" className="rise fixed inset-x-4 bottom-6 z-40 mx-auto w-fit max-w-xl rounded-xl border border-white/40 bg-dark px-5 py-3 font-semibold text-unclear">{t(`error.${error}`)}</p>}
@@ -163,10 +166,10 @@ function Approval({ p, me, busy, approve }: { p: engine.Project; me: engine.Pers
   const word = (ok: boolean) => <b className={ok ? "text-ok" : "text-unclear"}>{t(ok ? "work.approved" : "work.waiting")}</b>;
   return (
     <aside className="card flex flex-col self-start overflow-hidden desk:max-h-full">
-      <div className="relative h-[clamp(150px,26svh,300px)] desk:min-h-[60px] desk:shrink">
+      <div className="relative h-[clamp(150px,26svh,300px)] desk:min-h-[60px] desk:shrink-[99]">
         {["none", picture].map((k, i) => <img key={k + i} src={`/scene/approve-${k}-840.webp`} alt="" className={`absolute inset-0 size-full object-cover object-[50%_42%] ${i ? "animate-[rise_.45s_ease_both]" : ""}`} />)}
       </div>
-      <div className="p-[clamp(16px,1.4vw,26px)] desk:flex-none">
+      <div className="p-[clamp(16px,1.4vw,26px)] desk:min-h-0 desk:overflow-y-auto">
         <h2 className="text-h2">{t("work.both")}</h2>
         <div className="mb-4 mt-2.5 flex flex-wrap justify-between gap-x-4"><span>{t("work.client")} {word(client)}</span><span>{t("work.developer")} {word(developer)}</span></div>
         <ClarityMeter points={p.points} width={25} className="mb-4" />
@@ -174,6 +177,7 @@ function Approval({ p, me, busy, approve }: { p: engine.Project; me: engine.Pers
         {!p.developer && <p className="mb-4 text-unclear">{t("work.noDeveloper")}</p>}
         {!mine && <button type="button" className="btn w-full" disabled={busy || !engine.isReady(p.points) || !p.developer} onClick={approve}>{t("work.approve")}</button>}
         <p className="mt-2 text-center text-small text-quiet">{t("work.again")}</p>
+        {both && <Rate p={p} me={me} />}
       </div>
     </aside>
   );

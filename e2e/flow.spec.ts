@@ -340,3 +340,46 @@ test("an old session is renewed on the server, and a false one is refused", asyn
   const stranger = Buffer.from(JSON.stringify({ sub: crypto.randomUUID(), exp: old + 9999 })).toString("base64url");
   expect((await use({ access_token: `${session.access_token.split(".")[0]}.${stranger}.e30` })).status()).toBe(401);
 });
+
+test("chat and currency: both people write, a stranger cannot read", async ({ page, browser }) => {
+  const rates = { date: "2027-01-02", perUsd: { USD: 1, INR: 100, EUR: 0.9, GBP: 0.8, AED: 3.6725 } };
+  await page.context().route("**/api/rates", (r) => r.fulfill({ json: rates }));
+  await joined(page, "client", "Asha");
+  const title = `Chat cafe ${crypto.randomUUID().slice(0, 4)}`;
+  const id = await create(page, title, "Clear request");
+  await page.getByRole("tab", { name: "Chat" }).click();
+  await expect(page.getByText("Chat opens when a developer claims this post.")).toBeVisible();
+  await page.getByRole("tab", { name: "Brief" }).click();
+  await expect(page.getByText("≈ $400")).toBeVisible();
+  await page.getByLabel("See it in").selectOption("EUR");
+  await expect(page.getByText("≈ €360")).toBeVisible();
+  await noSideScroll(page);
+
+  const ravi = await another(browser, page, "developer", "Ravi");
+  await ravi.getByRole("listitem").filter({ hasText: title }).getByRole("button", { name: "Claim this project" }).click();
+  await ravi.getByRole("button", { name: "Yes, claim it" }).click();
+  await ravi.getByRole("tab", { name: "Chat" }).click();
+  await ravi.getByLabel("Write a message").fill("Hello Asha, can we talk about the 4 pages?");
+  await ravi.getByLabel("Write a message").press("Enter");
+  await expect(ravi.getByRole("log").getByText("can we talk")).toBeVisible();
+  await expect(ravi.getByLabel("Write a message")).toHaveValue("");
+
+  await page.reload();
+  await page.getByRole("tab", { name: "Chat" }).click();
+  await expect(page.getByRole("log").getByText("can we talk")).toBeVisible();
+  await page.getByLabel("Write a message").fill("हाँ, ज़रूर");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(ravi.getByRole("log").getByText("हाँ, ज़रूर")).toBeVisible({ timeout: 15_000 });
+  // No AI key in tests: the message stays and the error is clear
+  await ravi.getByRole("button", { name: "Translate to English" }).click();
+  await expect(ravi.getByRole("alert").filter({ hasText: "The AI did not respond" })).toBeVisible();
+  await noSideScroll(ravi);
+  await shot(ravi, "9-chat");
+
+  const sita = await another(browser, page, "developer", "Sita");
+  expect((await sita.request.get(`/api/projects/${id}/messages`)).status()).toBe(403);
+  expect((await sita.request.post(`/api/projects/${id}/messages`, { data: { text: "hi" } })).status()).toBe(403);
+  expect((await page.request.post(`/api/projects/${id}/messages`, { data: { text: "   " } })).status()).toBe(400);
+  await ravi.context().close();
+  await sita.context().close();
+});

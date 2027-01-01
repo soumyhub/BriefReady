@@ -3,6 +3,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { CHECKLIST } from "@/lib/review/fields";
 import type { Point } from "@/lib/review/types";
+import { BudgetView } from "./BudgetView";
 import { ClarityMeter } from "./haveli/ClarityMeter";
 import { CopyButton, Sign, StatusWord } from "./ui";
 
@@ -48,6 +49,7 @@ export function Brief({ points, title, note, onEdit }: { points: Point[]; title?
                     <span className="min-w-0 break-words">{p.reason ? t(`reason.${p.reason}`) : `${t("brief.proof")}: “${p.quote}”`}</span>
                     <button type="button" className="link" aria-label={`${t("brief.edit")}: ${t(`field.${p.fieldKey}`)}`} onClick={() => { setEditing(p.id); setValue(p.value ?? ""); }}>{t("brief.edit")}</button>
                   </div>
+                  <BudgetView point={p} />
                 </>
               )}
             </div>

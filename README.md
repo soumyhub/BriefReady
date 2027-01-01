@@ -16,7 +16,14 @@ Team Qwerty, MeetANDHack 2026: Soumy Paliwal and Sandip Panchariya.
 
 The seven windows of the Haveli are the seven details of the brief. Closed means nobody said it, half open means it is unclear, open means it is proven. A window glows red when the AI claimed something the client never said.
 
-The checker is in [`src/lib/review`](src/lib/review). The only file that talks to an AI is [`src/lib/ai/find.ts`](src/lib/ai/find.ts).
+The checker is in [`src/lib/review`](src/lib/review). The only file that talks to an AI is [`src/lib/ai/groq.ts`](src/lib/ai/groq.ts).
+
+## Chat, files, ratings and currency
+
+- **Chat with translation:** the client and the developer of a project can write in different languages. Press Translate to read a message in English, Hindi or Hinglish. The original always stays on screen. Our code rejects a translation that loses, changes or adds a number. Chat never changes the brief.
+- **Pictures and sound:** up to 4 MB each, in the chat. Our server finds the real type from the first bytes. Files are private and never go to an AI. The browser redraws each picture first, which also removes its hidden location data.
+- **Ratings:** when both have approved and the work is finished, each side can rate the other once. Both ratings stay hidden until both have rated, or for seven days.
+- **Currency view:** a proven budget can be seen in rupees, US dollars, euros, pounds or dirhams, at the daily rate from [Frankfurter](https://frankfurter.dev). It is only a guide. Nothing is converted when the currency is unclear, such as a plain "$".
 
 ## Run it
 
@@ -50,14 +57,14 @@ npm run build && npm run e2e
 npm run test:live
 ```
 
-The last one sends 18 real messages in English, Hindi and Hinglish to Groq, so it needs a key. On 31 December 2026 all 18 passed. AI replies can vary, so a later run can differ.
+The last one sends 18 real messages and 5 translations in English, Hindi and Hinglish to Groq, so it needs a key. All 18 messages passed on 31 December 2026, and all 5 translations on 2 January 2027. AI replies can vary, so a later run can differ.
 
 The browser tests need Google Chrome. They cover computer and phone sizes, and never call a paid service.
 
 ## What is real and what is a demo
 
 - **Samples:** the AI's reply was prepared earlier and is always labelled "Sample". The checker runs on it for real, including one false claim that it must reject.
-- **Accounts:** real login through Supabase with email and password, or with Google, in [`src/lib/auth.tsx`](src/lib/auth.tsx). Without the Supabase values in `.env.local`, login says that accounts are not ready. The browser tests use a stand-in for Supabase, which runs our real SQL on a small PostgreSQL.
+- **Accounts:** real login through Supabase with email and password, or with Google, in [`src/lib/auth.tsx`](src/lib/auth.tsx). "Forgot password" sends a link by email. Supabase's own email service only reaches members of our team, so other addresses need a separate email service. Without the Supabase values in `.env.local`, login says that accounts are not ready. The browser tests use a stand-in for Supabase, which runs our real SQL on a small PostgreSQL.
 - **Projects and open posts:** saved in the database through the routes in [`src/app/api`](src/app/api), so a client and a developer can work on different computers. The server runs the AI, the checker and every rule in [`src/lib/project/engine.ts`](src/lib/project/engine.ts). It never accepts a status from the browser. Pages look for changes every ten seconds.
 
 ## The look

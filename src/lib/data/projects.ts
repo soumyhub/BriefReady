@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { Message, Ratings } from "../chat";
 import { isCode, type ErrorCode } from "../errors";
 import type { Project } from "../project/engine";
 import type { Locale } from "../review/types";
@@ -9,7 +10,7 @@ type Reply<T> = { data: T; error?: undefined } | { data?: undefined; error: Erro
 
 async function call<T>(path: string, method = "GET", body?: object): Promise<Reply<T>> {
   try {
-    const response = await fetch(path, { method, headers: body && { "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
+    const response = await fetch(path, { method, ...(body instanceof FormData ? { body } : body && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) });
     const data = await response.json();
     return response.ok ? { data } : { error: isCode(data?.error?.code) ? data.error.code : "FAILED" };
   } catch {
@@ -25,6 +26,17 @@ export const sendQuestions = (id: string, questions: { id: string; text: string 
 export const reply = (id: string, questionId: string, text: string, locale: Locale): ProjectReply => call(at(id, `/questions/${questionId}/reply`), "POST", { text, locale });
 export const editPoint = (id: string, pointId: string, value: string, locale: Locale): ProjectReply => call(at(id, `/points/${pointId}`), "PATCH", { value, locale });
 export const approve = (id: string, version: number): ProjectReply => call(at(id, "/approve"), "POST", { version });
+
+type ChatReply = Promise<Reply<{ messages: Message[] }>>;
+export const say = (id: string, text: string): ChatReply => call(at(id, "/messages"), "POST", { text });
+export const translateMessage = (id: string, messageId: string, to: Locale): ChatReply => call(at(id, `/messages/${messageId}/translate`), "POST", { to });
+export const sayWithFile = (id: string, text: string, file: File): ChatReply => {
+  const form = new FormData();
+  form.set("text", text);
+  form.set("file", file);
+  return call(at(id, "/files"), "POST", form);
+};
+export const rate = (id: string, stars: number, note: string): Promise<Reply<Ratings>> => call(at(id, "/ratings"), "POST", { stars, note });
 
 const EVERY_MS = 10_000;
 

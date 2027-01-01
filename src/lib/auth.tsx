@@ -8,7 +8,8 @@ import type { Person, Role } from "./project/engine";
  * The role comes from the profiles table and never from the user's own metadata, which a user can change.
  * This only decides what the screen shows. The database and the server routes must check access again.
  */
-export type AuthError = "WRONG_LOGIN" | "EMAIL_IN_USE" | "WEAK_PASSWORD" | "BAD_EMAIL" | "NOT_CONFIRMED" | "TOO_MANY_TRIES" | "NO_PROFILE" | "NOT_CONNECTED" | "GOOGLE_FAILED" | "FAILED";
+export type AuthError = "WRONG_LOGIN" | "EMAIL_IN_USE" | "WEAK_PASSWORD" | "BAD_EMAIL" | "NOT_CONFIRMED" | "TOO_MANY_TRIES" | "NO_PROFILE" | "NOT_CONNECTED" | "GOOGLE_FAILED" | "SAME_PASSWORD" | "NO_EMAIL" | "FAILED";
+export const MIN_PASSWORD = 8;
 export type NewAccount = { email: string; password: string; name: string; role: Role };
 type Auth = {
   /** False while we find out whether someone is signed in. */
@@ -26,6 +27,11 @@ type Auth = {
   /** Leaves for Google. The answer comes back to the login page, where the Supabase client reads it. */
   withGoogle: () => Promise<AuthError | null>;
   finish: (role: Role, name: string) => Promise<AuthError | null>;
+  /** True after someone opened the link from a password email. */
+  recovering: boolean;
+  /** The answer is the same when nobody has this email, so it does not tell who has an account. */
+  sendReset: (email: string) => Promise<AuthError | null>;
+  setPassword: (password: string) => Promise<AuthError | null>;
   signOut: () => Promise<void>;
 };
 
@@ -33,6 +39,7 @@ const CODES: Record<string, AuthError> = {
   invalid_credentials: "WRONG_LOGIN", user_already_exists: "EMAIL_IN_USE", email_exists: "EMAIL_IN_USE", weak_password: "WEAK_PASSWORD",
   email_address_invalid: "BAD_EMAIL", validation_failed: "BAD_EMAIL", email_not_confirmed: "NOT_CONFIRMED",
   over_request_rate_limit: "TOO_MANY_TRIES", over_email_send_rate_limit: "TOO_MANY_TRIES",
+  same_password: "SAME_PASSWORD", email_address_not_authorized: "NO_EMAIL",
 };
 const known = (error: { code?: string }): AuthError => CODES[error.code ?? ""] ?? "FAILED";
 
@@ -45,6 +52,7 @@ export const useAuth = () => useContext(Context)!;
 export function AuthProvider({ url, publicKey, children }: { url: string; publicKey: string; children: ReactNode }) {
   const connected = !!(url && publicKey);
   const [state, setState] = useState<State>({ ...NOBODY, ready: !connected });
+  const [recovering, setRecovering] = useState(false);
   const client = useRef<Promise<SupabaseClient> | null>(null);
 
   const actions = useMemo(() => {
@@ -98,6 +106,21 @@ export function AuthProvider({ url, publicKey, children }: { url: string; public
           return answer.ok && data.session ? await load(db, data.session.user) : "FAILED";
         } catch { return "FAILED"; }
       },
+      async sendReset(email: string): Promise<AuthError | null> {
+        if (!connected) return "NOT_CONNECTED";
+        try {
+          const { error } = await (await open()).auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/reset` });
+          return error ? known(error) : null;
+        } catch { return "FAILED"; }
+      },
+      async setPassword(password: string): Promise<AuthError | null> {
+        try {
+          const { error } = await (await open()).auth.updateUser({ password });
+          if (error) return known(error);
+          setRecovering(false);
+          return null;
+        } catch { return "FAILED"; }
+      },
       async signOut() {
         try { await (await open()).auth.signOut({ scope: "local" }); } catch { /* the screen still signs out */ }
         setState(NOBODY);
@@ -110,7 +133,8 @@ export function AuthProvider({ url, publicKey, children }: { url: string; public
     let live = true, seen: string | null | undefined, stop = () => {};
     actions.open().then((db) => {
       if (!live) return;
-      const { data } = db.auth.onAuthStateChange((_event, session) => {
+      const { data } = db.auth.onAuthStateChange((event, session) => {
+        if (event === "PASSWORD_RECOVERY") setRecovering(true);
         const id = session?.user.id ?? null;
         if (id === seen) return;
         seen = id;
@@ -126,6 +150,6 @@ export function AuthProvider({ url, publicKey, children }: { url: string; public
     return () => { live = false; stop(); };
   }, [actions, connected]);
 
-  const { signIn, signUp, hasGoogle, withGoogle, finish, signOut } = actions;
-  return <Context.Provider value={{ ...state, connected, signIn, signUp, hasGoogle, withGoogle, finish, signOut }}>{children}</Context.Provider>;
+  const { signIn, signUp, hasGoogle, withGoogle, finish, sendReset, setPassword, signOut } = actions;
+  return <Context.Provider value={{ ...state, connected, recovering, signIn, signUp, hasGoogle, withGoogle, finish, sendReset, setPassword, signOut }}>{children}</Context.Provider>;
 }

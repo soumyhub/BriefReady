@@ -16,7 +16,7 @@ export default function NewProject() {
   const [title, setTitle] = useState("");
   const [who, setWho] = useState<"post" | "choose">("post");
   const [developerId, setDeveloperId] = useState("");
-  const people = useRemote<{ developers: { id: string; name: string }[] }>(user?.role === "client" ? "/api/developers" : null).data?.developers;
+  const people = useRemote<{ developers: { id: string; name: string; stars: number | null; ratings: number }[] }>(user?.role === "client" ? "/api/developers" : null).data?.developers;
   return (
     <MemberPage title={t("create.title")}>
       {(me) => me.role !== "client" ? <p>{t("error.NOT_ALLOWED")}</p> : (
@@ -39,7 +39,7 @@ export default function NewProject() {
                 <label className="rise grid gap-1.5 font-semibold">{t("create.developer")}
                   <select className="field min-h-[52px] font-normal" value={developerId} onChange={(e) => setDeveloperId(e.target.value)}>
                     <option value="">{t("create.pick")}</option>
-                    {people?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    {people?.map((p) => <option key={p.id} value={p.id}>{p.ratings ? t("create.rated", { name: p.name, stars: p.stars!, n: p.ratings }) : p.name}</option>)}
                   </select>
                 </label>
               )}

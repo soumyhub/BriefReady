@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterAll, expect, it, vi } from "vitest";
-import { AiBusy, findDetails } from "@/lib/ai/find";
+import { findDetails } from "@/lib/ai/find";
+import { AiBusy } from "@/lib/ai/groq";
 import { review } from "@/lib/review";
 import type { FieldKey, Locale, Point, ReviewResult } from "@/lib/review/types";
 

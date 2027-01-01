@@ -1,13 +1,13 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useState, type FormEvent, type InputHTMLAttributes } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { play } from "@/components/audio/sound";
+import { Field } from "@/components/Field";
 import { Tabs } from "@/components/ui";
-import { useAuth, type AuthError } from "@/lib/auth";
+import { MIN_PASSWORD, useAuth, type AuthError } from "@/lib/auth";
 import type { Role } from "@/lib/project/engine";
-
-const MIN_PASSWORD = 8;
 
 export default function Login() {
   const t = useTranslations("login"), say = useTranslations("say");
@@ -85,7 +85,7 @@ export default function Login() {
             <div>
               <Field label={t("password")} placeholder={t("passwordHint")} type={visible ? "text" : "password"} autoComplete={mode === "in" ? "current-password" : "new-password"} required minLength={mode === "up" ? MIN_PASSWORD : undefined} maxLength={72} aria-describedby={mode === "up" ? "password-note" : undefined} value={password} onChange={(e) => setPassword(e.target.value)} />
               <div className="flex flex-wrap items-center justify-between gap-x-4 text-small">
-                <span id="password-note" className="text-quiet">{mode === "up" && t("passwordNote", { n: MIN_PASSWORD })}</span>
+                <span id="password-note" className="text-quiet">{mode === "up" ? t("passwordNote", { n: MIN_PASSWORD }) : <Link className="link" href="/reset">{t("forgot")}</Link>}</span>
                 <button type="button" className="link" aria-pressed={visible} onClick={() => setVisible(!visible)}>{t(visible ? "hide" : "show")}</button>
               </div>
             </div></>}
@@ -101,10 +101,6 @@ export default function Login() {
       </form>
     </main>
   );
-}
-
-function Field({ label, ...input }: { label: string } & InputHTMLAttributes<HTMLInputElement>) {
-  return <label className="grid gap-1.5 font-semibold">{label}<input className="field hint min-h-[52px] low:min-h-[44px] font-normal" {...input} /></label>;
 }
 
 const GoogleMark = () => (

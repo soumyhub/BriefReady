@@ -2,6 +2,7 @@
 import { useTranslations } from "next-intl";
 import { WINDOWS, fieldStatus } from "@/lib/review/fields";
 import type { FieldKey, Point } from "@/lib/review/types";
+import { BudgetView } from "./BudgetView";
 import { Sign, StatusWord } from "./ui";
 
 /** The proof behind one detail: status, the client's words and why it is not confirmed yet. */
@@ -16,6 +17,7 @@ export function Detail({ points, field }: { points: Point[]; field: FieldKey }) 
           </div>
           {p.quote && <p className="head mt-1 break-words text-lead" lang="und" translate="no"><span className={p.status === "confirmed" ? "proof" : "vague"}>{p.quote}</span></p>}
           <p className="mt-1.5 text-quiet">{p.reason ? t(`reason.${p.reason}`) : t(p.source === "reply" ? "review.clientAnswer" : "review.clientWords")}</p>
+          <BudgetView point={p} />
         </div>
       ))}
     </div>

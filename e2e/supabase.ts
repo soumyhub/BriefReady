@@ -14,11 +14,14 @@ await db.exec(`
   create schema auth;
   create table auth.users (id uuid primary key default gen_random_uuid(), email text unique, password text, raw_user_meta_data jsonb);
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+  create schema storage;
+  create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint);
   grant usage on schema auth, public to anon, authenticated, service_role;
   alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
 `);
 await db.exec(readFileSync(new URL("../supabase/schema.sql", import.meta.url), "utf8"));
 
+const stored = new Map<string, Buffer>();
 type User = { id: string; email: string; raw_user_meta_data?: object };
 const part = (v: object) => Buffer.from(JSON.stringify(v)).toString("base64url");
 const person = (u: User) => ({ id: u.id, aud: "authenticated", email: u.email, app_metadata: {}, user_metadata: u.raw_user_meta_data ?? {}, created_at: new Date().toISOString() });
@@ -43,8 +46,18 @@ createServer(async (request, response) => {
   }).end(json === undefined ? undefined : JSON.stringify(json));
   try {
     if (request.method === "OPTIONS" || url.pathname === "/ready") return send(200);
-    let text = "";
-    for await (const chunk of request) text += chunk;
+    const chunks: Buffer[] = [];
+    for await (const chunk of request) chunks.push(chunk);
+    // Storage: one private bucket, for the secret key only
+    const path = url.pathname.match(/^\/storage\/v1\/object\/(?:authenticated\/)?chat\/?(.*)$/)?.[1];
+    if (path !== undefined) {
+      if (request.headers.apikey !== "test-secret") return send(403, { statusCode: "403", message: "Not allowed" });
+      if (request.method === "POST") { stored.set(path, Buffer.concat(chunks)); return send(200, { Key: `chat/${path}`, Id: path }); }
+      if (request.method === "DELETE") { JSON.parse(Buffer.concat(chunks).toString()).prefixes.forEach((p: string) => stored.delete(p)); return send(200, []); }
+      const file = stored.get(path);
+      return file ? response.writeHead(200, { "content-type": "application/octet-stream" }).end(file) : send(404, { statusCode: "404", message: "Not found" });
+    }
+    const text = Buffer.concat(chunks).toString();
     const body = text ? JSON.parse(text) : {};
     const token = request.headers.authorization?.replace("Bearer ", "").split(".")[1];
     const uid: string = token ? JSON.parse(Buffer.from(token, "base64url").toString()).sub : "";
@@ -56,6 +69,7 @@ createServer(async (request, response) => {
       const u = (await users("email = $1", [body.email]))!;
       return send(200, body.email.includes("confirm") ? person(u) : session(u));
     }
+    if (url.pathname === "/test/person") return send(200, { id: (await users("email = $1", [url.searchParams.get("email")!]))?.id });
     if (url.pathname === "/auth/v1/settings") return send(200, { external: { google: true, email: true } });
     if (url.pathname === "/auth/v1/authorize") {
       let id = request.headers.cookie?.match(/google-person=([\w-]+)/)?.[1];
@@ -75,6 +89,14 @@ createServer(async (request, response) => {
     if (url.pathname === "/auth/v1/token") {
       const u = url.searchParams.get("grant_type") === "refresh_token" ? await users("id::text = $1", [body.refresh_token]) : await users("email = $1 and password = $2", [body.email, body.password]);
       return u ? send(200, session(u)) : send(400, { code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" });
+    }
+    // The email holds a link to redirect_to with this code. Tests build the link themselves.
+    if (url.pathname === "/auth/v1/recover") return send(body.email.includes("nomail") ? 400 : 200, body.email.includes("nomail") ? { code: 400, error_code: "email_address_not_authorized", msg: "Not authorized" } : {});
+    if (url.pathname === "/auth/v1/user" && request.method === "PUT") {
+      const u = await users("id::text = $1", [uid]);
+      if ((await users("id::text = $1 and password = $2", [uid, body.password]))) return send(422, { code: 422, error_code: "same_password", msg: "Same password" });
+      await db.query("update auth.users set password = $2 where id::text = $1", [uid, body.password]);
+      return send(200, person(u!));
     }
     if (url.pathname === "/auth/v1/user") {
       const u = uid ? await users("id::text = $1", [uid]) : undefined;
