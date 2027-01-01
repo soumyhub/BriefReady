@@ -1,0 +1,87 @@
+import { PGlite } from "@electric-sql/pglite";
+import { createServer } from "node:http";
+import { readFileSync } from "node:fs";
+
+/**
+ * A stand-in for Supabase, for tests only. The database is real PostgreSQL with our real schema and access rules.
+ * Only the web addresses around it are imitated: signup, login, the profiles table and database functions.
+ * An email with "confirm" in it behaves as if email confirmation were on.
+ */
+const db = new PGlite();
+await db.exec(`
+  create role anon; create role authenticated; create role service_role bypassrls;
+  create schema auth;
+  create table auth.users (id uuid primary key default gen_random_uuid(), email text unique, password text, raw_user_meta_data jsonb);
+  create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+  grant usage on schema auth, public to anon, authenticated, service_role;
+  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+`);
+await db.exec(readFileSync(new URL("../supabase/schema.sql", import.meta.url), "utf8"));
+
+type User = { id: string; email: string };
+const part = (v: object) => Buffer.from(JSON.stringify(v)).toString("base64url");
+const person = (u: User) => ({ id: u.id, aud: "authenticated", email: u.email, app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() });
+const session = (u: User) => {
+  const expires_at = Math.floor(Date.now() / 1000) + 3600;
+  const access_token = `${part({ alg: "HS256", typ: "JWT" })}.${part({ sub: u.id, email: u.email, exp: expires_at })}.${part({ test: 1 })}`;
+  return { access_token, token_type: "bearer", expires_in: 3600, expires_at, refresh_token: u.id, user: person(u) };
+};
+const users = async (where: string, values: string[]) => (await db.query<User>(`select id, email from auth.users where ${where}`, values)).rows[0];
+
+/** Runs one query with the rights that the key and token give. */
+const as = (role: string, uid: string, sql: string, values: unknown[]) => db.transaction(async (tx) => {
+  await tx.query("select set_config('test.uid', $1, true)", [uid]);
+  await tx.exec(`set local role ${role}`);
+  return (await tx.query<Record<string, unknown>>(sql, values)).rows;
+});
+
+createServer(async (request, response) => {
+  const url = new URL(request.url!, "http://localhost");
+  const send = (status: number, json?: unknown) => response.writeHead(status, {
+    "content-type": "application/json", "access-control-allow-origin": "*", "access-control-allow-headers": request.headers["access-control-request-headers"] ?? "*", "access-control-allow-methods": "*",
+  }).end(json === undefined ? undefined : JSON.stringify(json));
+  try {
+    if (request.method === "OPTIONS" || url.pathname === "/ready") return send(200);
+    let text = "";
+    for await (const chunk of request) text += chunk;
+    const body = text ? JSON.parse(text) : {};
+    const token = request.headers.authorization?.replace("Bearer ", "").split(".")[1];
+    const uid: string = token ? JSON.parse(Buffer.from(token, "base64url").toString()).sub : "";
+    const secret = request.headers.apikey === "test-secret";
+
+    if (url.pathname === "/auth/v1/signup") {
+      if (await users("email = $1", [body.email])) return send(422, { code: 422, error_code: "user_already_exists", msg: "User already registered" });
+      await db.query("insert into auth.users (email, password, raw_user_meta_data) values ($1, $2, $3)", [body.email, body.password, body.data]);
+      const u = (await users("email = $1", [body.email]))!;
+      return send(200, body.email.includes("confirm") ? person(u) : session(u));
+    }
+    if (url.pathname === "/auth/v1/token") {
+      const u = url.searchParams.get("grant_type") === "refresh_token" ? await users("id::text = $1", [body.refresh_token]) : await users("email = $1 and password = $2", [body.email, body.password]);
+      return u ? send(200, session(u)) : send(400, { code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" });
+    }
+    if (url.pathname === "/auth/v1/user") {
+      const u = uid ? await users("id::text = $1", [uid]) : undefined;
+      return u ? send(200, person(u)) : send(401, { code: 401, error_code: "bad_jwt", msg: "Invalid token" });
+    }
+    if (url.pathname === "/auth/v1/logout") return send(204);
+
+    const role = secret ? "service_role" : uid ? "authenticated" : "anon";
+    const rpc = url.pathname.match(/^\/rest\/v1\/rpc\/([a-z_]+)$/)?.[1];
+    if (rpc) {
+      const names = Object.keys(body);
+      const values = names.map((n) => (typeof body[n] === "object" ? JSON.stringify(body[n]) : body[n]));
+      const rows = await as(role, uid, `select public.${rpc}(${names.map((n, i) => `${n} => $${i + 1}`).join(", ")}) as result`, values);
+      return send(200, rows[0].result);
+    }
+    const table = url.pathname.match(/^\/rest\/v1\/([a-z_]+)$/)?.[1];
+    if (table && request.method === "GET") {
+      const id = url.searchParams.get("id")?.replace("eq.", "");
+      return send(200, await as(role, uid, `select * from public.${table} ${id ? "where id::text = $1" : ""}`, id ? [id] : []));
+    }
+    if (table && request.method === "PATCH") return send(200, await as(role, uid, `update public.${table} set ${Object.keys(body).map((k, i) => `${k} = $${i + 1}`).join(", ")} returning *`, Object.values(body)));
+    send(404, { message: url.pathname });
+  } catch (error) {
+    const { code, message } = error as { code?: string; message: string };
+    send(code === "42501" ? 403 : 400, { code, message });
+  }
+}).listen(3299);

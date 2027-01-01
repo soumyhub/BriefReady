@@ -30,7 +30,7 @@ npm install
 cp .env.example .env.local
 ```
 
-Add your [Groq key](https://console.groq.com/keys) to `.env.local` as `AI_API_KEY`. Without a key, the three samples still work.
+Add your [Groq key](https://console.groq.com/keys) to `.env.local` as `AI_API_KEY`. Without a key, the three samples still work. Accounts and projects also need a Supabase project: run [`supabase/schema.sql`](supabase/schema.sql) once in its SQL editor, turn off email confirmation, and add the three Supabase values listed in `.env.example`.
 
 ```bash
 npm run dev
@@ -57,7 +57,8 @@ The browser tests need Google Chrome. They cover computer and phone sizes, and n
 ## What is real and what is a demo
 
 - **Samples:** the AI's reply was prepared earlier and is always labelled "Sample". The checker runs on it for real, including one false claim that it must reject.
-- **Login, projects and open posts:** demo mode for now. Everything is saved in your browser only, and one person can play both sides. The rules are in [`src/lib/project/engine.ts`](src/lib/project/engine.ts), so a database can use the same functions.
+- **Accounts:** real email and password login through Supabase, in [`src/lib/auth.tsx`](src/lib/auth.tsx). Without the Supabase values in `.env.local`, login says that accounts are not ready. The browser tests use a stand-in for Supabase, which runs our real SQL on a small PostgreSQL.
+- **Projects and open posts:** saved in the database through the routes in [`src/app/api`](src/app/api), so a client and a developer can work on different computers. The server runs the AI, the checker and every rule in [`src/lib/project/engine.ts`](src/lib/project/engine.ts). It never accepts a status from the browser. Pages look for changes every ten seconds.
 
 ## The look
 
@@ -76,4 +77,4 @@ The browser tests need Google Chrome. They cover computer and phone sizes, and n
 
 - We used Claude for planning, code, tests and documents. The product code was written during the build window, from 31 December 2026, 10:00 AM IST.
 - The palace pictures come from our own 3D scene. The scene and the design mockups were made with Claude before the window. The opening windows, the camel and all sounds were made with Claude during it. See [`art/README.md`](art/README.md).
-- Libraries: Next.js, React, Tailwind CSS, next-intl, Zod, Vitest and Playwright. Fonts: Rozha One and Mukta (OFL).
+- Libraries: Next.js, React, Tailwind CSS, next-intl, Supabase, Zod, Vitest and Playwright. Fonts: Rozha One and Mukta (OFL).

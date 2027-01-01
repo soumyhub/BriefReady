@@ -14,6 +14,8 @@
   "dependencies": {
     "@fontsource/mukta": "6.0.0",
     "@fontsource/rozha-one": "6.0.0",
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.121.0",
     "next": "16.5.3",
     "next-intl": "4.17.5",
     "react": "19.3.1",
@@ -22,6 +24,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
     "@playwright/test": "1.66.1",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "26.6.12",
