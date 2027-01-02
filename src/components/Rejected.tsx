@@ -10,7 +10,7 @@ const Lock = () => (
 );
 
 /** Claims the AI made without proof. They stay visible, so everyone can see what the checker stopped. */
-export function RejectedList({ items }: { items: Item[] }) {
+export function RejectedList({ items, thread = true }: { items: Item[]; /** Whether the first claim starts the thread of light. */ thread?: boolean }) {
   const t = useTranslations("rejected");
   const review = useTranslations("review");
   return (
@@ -18,7 +18,7 @@ export function RejectedList({ items }: { items: Item[] }) {
       <h2 className="text-h2">{t("title")}</h2>
       <p className="mt-1 text-quiet">{review("promise")}</p>
       {items.length ? items.map((r, i) => (
-        <div key={i} data-thread-from={!i || undefined} className="blocked mt-4 flex gap-4 p-4 low:mt-2 low:gap-3 low:p-3">
+        <div key={i} data-thread-from={(thread && !i) || undefined} className="blocked mt-4 flex gap-4 p-4 low:mt-2 low:gap-3 low:p-3">
           <Lock />
           <div className="min-w-0">
             <p className="text-small font-semibold text-alarm">{t("said")}</p>

@@ -15,7 +15,7 @@ export function Detail({ points, field }: { points: Point[]; field: FieldKey }) 
           <div className="flex items-baseline justify-between gap-4">
             <span className="head text-h2">{i ? "" : t(`field.${field}`)}</span><StatusWord status={p.status} />
           </div>
-          {p.quote && <p className="head mt-1 break-words text-lead" lang="und" translate="no"><span className={p.status === "confirmed" ? "proof" : "vague"}>{p.quote}</span></p>}
+          {p.quote && <p className="head mt-1 break-words text-lead" lang="und" translate="no"><span data-thread-from={(!i && p.source === "reply") || undefined} className={p.status === "confirmed" ? "proof" : "vague"}>{p.quote}</span></p>}
           <p className="mt-1.5 text-quiet">{p.reason ? t(`reason.${p.reason}`) : t(p.source === "reply" ? "review.clientAnswer" : "review.clientWords")}</p>
           <BudgetView point={p} />
         </div>

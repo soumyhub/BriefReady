@@ -71,7 +71,9 @@ export function HaveliScene({ view, status, selected, onSelect, onHover, label, 
       before.current[w.key] = w.seen;
     }
   });
-  useEffect(() => { if (full) play("finish"); }, [full]);
+  // Only when it happens now, not each time a finished palace is opened again
+  const wasFull = useRef(full);
+  useEffect(() => { if (full && !wasFull.current) play("finish"); wasFull.current = full; }, [full]);
 
   return (
     <div ref={root} className={`stage stage-${view} ${className}`} data-full={full}>

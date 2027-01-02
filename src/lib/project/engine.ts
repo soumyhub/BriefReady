@@ -58,15 +58,38 @@ function status(p: Project): ProjectStatus {
   return p.status === "requested" && p.history.length === 1 ? "requested" : "in_review";
 }
 
+/**
+ * A developer's own question gets its own point in the brief, under "Other". Its id starts with "own-".
+ * It is never a must-know detail, so it does not block approval.
+ */
+const OWN = "own-";
+export const MAX_OWN = 10;
+export const isOwn = (x: { pointId: string }) => x.pointId.startsWith(OWN);
+/** A removed draft stays out of the list until someone brings it back. Priority 0 marks it. */
+export const isRemoved = (q: ProjectQuestion) => q.status === "draft" && q.priority === 0;
+/** The developer's own question behind a point. The brief shows it as the name of the detail. */
+export const ownQuestion = (p: Project, pointId: string) => pointId.startsWith(OWN) ? p.questions.find((q) => q.pointId === pointId && q.kind !== "confirm" && q.text) : undefined;
+/** An own question that was never sent is private, so its empty point is not part of the brief yet. */
+export const isPrivate = (p: Project, x: Point) => x.id.startsWith(OWN) && !x.replyId && !x.value && !p.questions.some((q) => q.pointId === x.id && q.status !== "draft");
+
+/** The next draft for an own question: the same words again, or "Is this correct?" after the developer wrote the answer. */
+function ownDrafts(p: Project, asked: Set<string>, locale: Locale): ProjectQuestion[] {
+  return p.points.filter((x) => x.id.startsWith(OWN) && x.status !== "confirmed" && !asked.has(x.id)).flatMap((x) => {
+    const draft = p.questions.find((q) => q.pointId === x.id && q.status === "draft"), first = ownQuestion(p, x.id);
+    const next = draft ?? (x.reason === "developer_edit" || !first ? x.value ? buildQuestions([x], locale)[0] : undefined : first);
+    return next ? [{ ...next, id: draft?.id ?? uid(), status: "draft" as const }] : [];
+  });
+}
+
 /** Keeps asked questions, and writes new drafts for points that still need an answer. */
 function refreshQuestions(p: Project, locale: Locale): ProjectQuestion[] {
   const kept = p.questions.filter((q) => q.status !== "draft" && p.points.some((x) => x.id === q.pointId && (q.status === "answered" || x.status !== "confirmed")));
   const asked = new Set(kept.filter((q) => q.status === "sent").map((q) => q.pointId));
   const edited = new Map(p.questions.filter((q) => q.status === "draft").map((q) => [q.pointId + q.kind, q]));
-  const drafts = buildQuestions(p.points, locale)
+  const drafts = buildQuestions(p.points.filter((x) => !x.id.startsWith(OWN)), locale)
     .filter((q) => !asked.has(q.pointId))
     .map((q) => ({ ...(edited.get(q.pointId + q.kind) ?? { ...q, id: uid() }), status: "draft" as const }));
-  return [...kept, ...drafts];
+  return [...kept, ...drafts, ...ownDrafts(p, asked, locale)];
 }
 
 /** Every change to a point raises the version, so earlier approvals stop counting. */
@@ -104,7 +127,7 @@ export function editPoint(p: Project, actor: Person, pointId: string, value: str
   if (!before || value.trim() === (before.value ?? "")) return p;
   if (actor.role === "client" && value.trim()) {
     // What the client types is a reply, and goes through the same checks
-    const question: Question = { id: uid(), pointId, fieldKey: before.fieldKey, kind: "open", text: "", options: [], priority: 1 };
+    const question: Question = { id: uid(), pointId, fieldKey: before.fieldKey, kind: "open", text: ownQuestion(p, pointId)?.text ?? "", options: [], priority: 1 };
     return answer({ ...p, questions: [...p.questions.filter((q) => q.pointId !== pointId), { ...question, status: "sent" }] }, actor, question.id, value, locale);
   }
   const after = developerEdit(before, value);
@@ -116,9 +139,33 @@ export function sendQuestions(p: Project, actor: Person, questions: { id: string
   member(p, actor);
   if (actor.role !== "developer") throw new RuleError("NOT_ALLOWED");
   const texts = new Map(questions.filter((q) => q.text.trim()).map((q) => [q.id, q.text.trim()]));
-  const count = p.questions.filter((q) => q.status === "draft" && texts.has(q.id)).length;
+  const chosen = p.questions.filter((q) => q.status === "draft" && !isRemoved(q) && texts.has(q.id)), count = chosen.length;
   if (!count) return p;
-  const next = { ...p, questions: p.questions.map((q) => (q.status === "draft" && texts.has(q.id) ? { ...q, text: texts.get(q.id)!, status: "sent" as const } : q)), history: [...p.history, row(actor, "sent", { count })] };
+  // A new own question adds a line to the brief, so both sides approve again
+  const grows = chosen.some((q) => p.points.some((x) => x.id === q.pointId && isPrivate(p, x)));
+  const next = { ...p, version: p.version + (grows ? 1 : 0), questions: p.questions.map((q) => (chosen.includes(q) ? { ...q, text: texts.get(q.id)!, status: "sent" as const } : q)), history: [...p.history, row(actor, "sent", { count })] };
+  return { ...next, status: status(next) };
+}
+
+/** The developer writes a question of their own, with or without choices. Nobody else sees it until it is sent. */
+export function addQuestion(p: Project, actor: Person, text: string, options: string[]): Project {
+  member(p, actor);
+  if (actor.role !== "developer" || p.points.filter((x) => x.id.startsWith(OWN)).length >= MAX_OWN) throw new RuleError("NOT_ALLOWED");
+  const pointId = OWN + uid();
+  const point: Point = { id: pointId, fieldKey: "other", value: null, status: "missing", quote: null, quoteStart: null, quoteEnd: null, source: null, reason: "not_mentioned", readings: [] };
+  return { ...p, points: [...p.points, point], questions: [...p.questions, { id: uid(), pointId, fieldKey: "other", kind: "open", text: text.trim(), options, priority: 9, status: "draft" }] };
+}
+
+/** Takes an unanswered question out of the list, also after it was sent, or brings it back. An answered question is proof, so it stays. */
+export function removeQuestion(p: Project, actor: Person, questionId: string, removed: boolean): Project {
+  member(p, actor);
+  if (actor.role !== "developer") throw new RuleError("NOT_ALLOWED");
+  const q = p.questions.find((x) => x.id === questionId && x.status !== "answered");
+  if (!q || (!removed && !isRemoved(q))) return p;
+  const unanswered = isOwn(q) && !p.points.some((x) => x.id === q.pointId && (x.value || x.replyId));
+  const next: Project = removed && unanswered
+    ? { ...p, points: p.points.filter((x) => x.id !== q.pointId), questions: p.questions.filter((x) => x !== q), version: p.version + (q.status === "sent" ? 1 : 0) }
+    : { ...p, questions: p.questions.map((x) => (x === q ? { ...x, status: "draft" as const, priority: removed ? 0 : 9 } : x)) };
   return { ...next, status: status(next) };
 }
 

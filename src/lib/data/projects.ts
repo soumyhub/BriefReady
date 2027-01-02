@@ -23,6 +23,8 @@ const at = (id: string, rest = "") => `/api/projects/${id}${rest}`;
 export const createProject = (body: { title: string; text: string; locale: Locale; developerId: string | null }): ProjectReply => call("/api/projects", "POST", body);
 export const claimPost = (id: string): ProjectReply => call(at(id, "/claim"), "POST");
 export const sendQuestions = (id: string, questions: { id: string; text: string }[]): ProjectReply => call(at(id, "/questions/send"), "POST", { questions });
+export const addQuestion = (id: string, text: string, options: string[]): ProjectReply => call(at(id, "/questions"), "POST", { text, options });
+export const removeQuestion = (id: string, questionId: string, removed: boolean): ProjectReply => call(at(id, `/questions/${questionId}`), "PATCH", { removed });
 export const reply = (id: string, questionId: string, text: string, locale: Locale): ProjectReply => call(at(id, `/questions/${questionId}/reply`), "POST", { text, locale });
 export const editPoint = (id: string, pointId: string, value: string, locale: Locale): ProjectReply => call(at(id, `/points/${pointId}`), "PATCH", { value, locale });
 export const approve = (id: string, version: number): ProjectReply => call(at(id, "/approve"), "POST", { version });
