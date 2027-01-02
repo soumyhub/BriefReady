@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as E from "@/lib/project/engine";
+import { forReader } from "@/lib/project/views";
 import { review } from "@/lib/review";
 import { SAMPLES } from "@/lib/samples";
 
@@ -84,5 +85,78 @@ describe("project rules", () => {
     expect(t).toContain("Budget 40,000 by 15 March 2027, 5 pages");
     expect(E.hideContacts("987.654.3210, ९८७६५४३२१०, mybakery.shop")).toBe("•••, •••, •••");
     expect(E.hideContacts("Launch 15.03.2027. Budget 1,00,000")).toBe("Launch 15.03.2027. Budget 1,00,000");
+  });
+});
+
+describe("the developer's own questions", () => {
+  const own = (p: E.Project) => p.questions.find((x) => E.isOwn(x) && x.status !== "answered")!;
+  const ask = (p: E.Project, text = "Do you have a logo?", options = ["Yes", "No"]) => E.addQuestion(p, dev, text, options);
+  const send = (p: E.Project) => E.sendQuestions(p, dev, [{ id: own(p).id, text: own(p).text }]);
+
+  it("stays private until it is sent, then the client's answer is the proof", () => {
+    const start = make();
+    let p = ask(start);
+    expect(p.version).toBe(start.version);
+    for (const who of [client, dev]) expect(forReader(p, who).points).toHaveLength(start.points.length);
+    expect(forReader(p, client).questions.some(E.isOwn)).toBe(false);
+    p = send(p);
+    expect(p.version).toBe(start.version + 1);
+    expect(forReader(p, client).points).toHaveLength(start.points.length + 1);
+    const id = own(p).pointId;
+    p = E.answer(p, client, own(p).id, "Yes", "en");
+    expect(p.points.find((x) => x.id === id)).toMatchObject({ status: "confirmed", value: "Yes", quote: "Yes", source: "reply" });
+    expect(E.ownQuestion(p, id)?.text).toBe("Do you have a logo?");
+  });
+  it("asks the same words again after an unclear answer, and never blocks approval", () => {
+    let p = send(ask(complete(), "Which colour do you like?", []));
+    expect(E.isReady(p.points)).toBe(true);
+    p = E.answer(p, client, own(p).id, "We will see", "en");
+    expect(own(p)).toMatchObject({ status: "draft", text: "Which colour do you like?" });
+    expect(E.answer(p, client, own(p).id, "x", "en")).toBe(p); // not sent yet
+    p = send(p);
+    p = E.answer(p, client, own(p).id, "Dark blue", "en");
+    expect(p.points.at(-1)).toMatchObject({ status: "confirmed", value: "Dark blue" });
+    p = E.editPoint(p, dev, p.points.at(-1)!.id, "Green", "en");
+    expect(own(p)).toMatchObject({ kind: "confirm", status: "draft" });
+    expect(E.ownQuestion(p, own(p).pointId)?.text).toBe("Which colour do you like?");
+  });
+  it("sending one after approval asks both sides to approve again", () => {
+    let p = complete();
+    p = E.approve(E.approve(p, client, p.version), dev, p.version);
+    expect(ask(p).status).toBe("approved");
+    p = send(ask(p));
+    expect(E.approvedBy(p, "client")).toBe(false);
+  });
+  it("removes an own question completely, also after it was sent", () => {
+    const start = make();
+    expect(E.removeQuestion(ask(start), dev, own(ask(start)).id, true).points).toHaveLength(start.points.length + 1); // another id
+    let p = ask(start);
+    p = E.removeQuestion(p, dev, own(p).id, true);
+    expect([p.points, p.questions]).toEqual([start.points, start.questions]);
+    p = send(ask(start));
+    p = E.removeQuestion(p, dev, own(p).id, true);
+    expect(p.points).toEqual(start.points);
+    expect(p.status).toBe("in_review");
+  });
+  it("keeps a removed question away until it is brought back", () => {
+    let p = sendAll(make());
+    const style = q(p, "style").id;
+    p = E.removeQuestion(p, dev, style, true);
+    expect(forReader(p, client).questions.some((x) => x.id === style)).toBe(false);
+    p = E.answer(p, client, q(p, "content").id, "I will send text and photos", "en");
+    expect(E.isRemoved(q(p, "style"))).toBe(true);
+    expect(E.sendQuestions(p, dev, [{ id: q(p, "style").id, text: "x" }])).toBe(p);
+    p = E.removeQuestion(p, dev, q(p, "style").id, false);
+    expect(E.isRemoved(q(p, "style"))).toBe(false);
+    const done = p.questions.find((x) => x.status === "answered")!;
+    expect(E.removeQuestion(p, dev, done.id, true)).toBe(p);
+  });
+  it("is only for the developer of the project, ten at most", () => {
+    expect(code(() => E.addQuestion(make(), client, "Hi?", []))).toBe("NOT_ALLOWED");
+    expect(code(() => E.addQuestion(make(), other, "Hi?", []))).toBe("NOT_ALLOWED");
+    expect(code(() => E.removeQuestion(make(), client, "q", true))).toBe("NOT_ALLOWED");
+    let p = make();
+    for (let i = 0; i < E.MAX_OWN; i++) p = ask(p, `Question ${i}?`);
+    expect(code(() => ask(p))).toBe("NOT_ALLOWED");
   });
 });

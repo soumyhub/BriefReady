@@ -176,6 +176,37 @@ test("two people: claim, ask, answer, approve, then a change closes the window",
   await ravi.context().close();
 });
 
+test("the palace in a project: pick a window, follow the question, open it with an answer", async ({ page, browser }, info) => {
+  test.skip(info.project.name === "phone", "phones show one window up close");
+  await joined(page, "client", "Asha");
+  const title = `Palace ${crypto.randomUUID().slice(0, 4)}`, id = await create(page, title, "Clear request");
+  const windows = page.getByRole("group", { name: "Details" }), thread = page.locator("path.thread");
+  await expect(windows.getByRole("button", { name: "Pages Confirmed" })).toHaveAttribute("aria-pressed", "true");
+  await expect(thread).toBeVisible();
+  await windows.getByRole("button", { name: "Budget Confirmed" }).click();
+  await expect(page.getByRole("button", { name: /INR 40,000.*Budget/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(thread).toBeVisible();
+
+  const ravi = await another(browser, page, "developer", "Ravi");
+  expect((await ravi.request.post(`/api/projects/${id}/claim`)).ok()).toBe(true);
+  await ravi.goto(`/projects/${id}`);
+  await ravi.getByRole("tab", { name: "Questions" }).click();
+  await ravi.getByRole("button", { name: /^Send \d/ }).click();
+  await expect(ravi.getByRole("heading", { name: "Waiting for the client" })).toBeVisible();
+
+  await page.reload();
+  await page.getByRole("tab", { name: "Questions" }).click();
+  await windows.getByRole("button", { name: "Finished when Missing" }).click();
+  const row = page.getByRole("listitem").filter({ hasText: "call this finished" });
+  await expect(row.locator("[data-thread-from]")).toBeVisible();
+  await row.getByLabel("Your answer").fill("All 4 pages are live");
+  await row.getByRole("button", { name: "Save my answer" }).click();
+  await expect(windows.getByRole("button", { name: "Finished when Confirmed" })).toBeVisible();
+  // The whole page still fits on one screen
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
+  await ravi.context().close();
+});
+
 test("a client sends a project straight to one developer", async ({ page, browser }) => {
   const name = `Dev${crypto.randomUUID().slice(0, 6)}`;
   const developer = await another(browser, page, "developer", name);

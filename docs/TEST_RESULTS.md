@@ -1,14 +1,16 @@
 # Test results
 
-Real output, recorded on 2 January 2027 between 8:08 and 8:11 AM IST, on the final code. Run the same commands to repeat it.
+Real output, recorded on 2 January 2027 between 8:08 and 8:11 AM IST, with `npm test` and the browser tests run again later that morning. Run the same commands to repeat it.
 
 | Command | What it runs | Result |
 |---|---|---|
-| `npm test` | Checker, project rules, routes, chat and the real SQL | **84 of 84 passed** |
-| `npm run build && npm run e2e` | 19 browser tests, each at computer and phone size | **36 passed, 2 skipped** |
+| `npm test` | Checker, project rules, routes, chat and the real SQL | **90 of 90 passed** |
+| `npm run build && npm run e2e` | 20 browser tests, each at computer and phone size | **37 passed, 3 skipped** |
 | `npm run test:live` | 18 messages and 5 translations, sent to the real AI | **23 of 23 passed** |
 
-The two skipped runs check one screen size only, so they do not run at the other. The browser tests use a local test database that runs our real SQL.
+The browser tests ran before voice messages and own questions were added, and were not run again after that. The new test for those two, [`e2e/own.spec.ts`](../e2e/own.spec.ts), does not pass yet: adding, removing and answering own questions works in it, then it stops at the recording timer.
+
+The three skipped runs check one screen size only, so they do not run at the other. The browser tests use a local test database that runs our real SQL.
 
 ## 18 messages with the real AI
 
@@ -71,5 +73,6 @@ Each test checks the language, and that no number was lost, changed or added.
 
 ## Not tested yet
 
+- Sending a recorded voice message from start to end. Recording itself worked in Chrome with a test microphone.
 - With outside users. This is the first step of our roadmap.
 - With an outside security or accessibility audit.

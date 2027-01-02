@@ -22,3 +22,5 @@ The build window opened on 31 December 2026 at 10:00 AM IST.
 | `3784b86` | 02 Jan 2027, 02:41 | Add chat with translation and a currency view |
 | `51cf76c` | 02 Jan 2027, 03:04 | Add ratings, pictures and sound in chat, and password reset |
 | last step | 02 Jan 2027, 08:12 | Always ask about a word with two meanings, refuse unclear answers such as "Not minimal", hide more kinds of contacts, add this log and the test results |
+| after the form | 02 Jan 2027, 10:34 | Show the Haveli, its seven windows and the thread of light inside every project |
+| after the form | 02 Jan 2027, 10:47 | Record voice messages in chat, and let the developer add, remove and bring back questions |
