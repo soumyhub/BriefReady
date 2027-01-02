@@ -44,9 +44,9 @@ Freelance projects often fail because client requests arrive vague (<em>"Build a
 
 ---
 
-<h2>For Judges</h2>
+<h2>General Questions</h2>
 
-| Judge Question | Verified Implementation |
+| Question | Verified Implementation |
 |---|---|
 | Can the AI confirm something the client never said? | [`src/lib/review/check.ts`](src/lib/review/check.ts), [`src/lib/review/facts.ts`](src/lib/review/facts.ts), [`src/lib/review/text.ts`](src/lib/review/text.ts), [`tests/review.test.ts`](tests/review.test.ts) |
 | Where is the **only** AI integration, and how is fallback handled? | [`src/lib/ai/groq.ts`](src/lib/ai/groq.ts), [`src/lib/ai/find.ts`](src/lib/ai/find.ts), [`src/lib/ai/translate.ts`](src/lib/ai/translate.ts) |
