@@ -82,5 +82,7 @@ describe("project rules", () => {
     const t = E.hideContacts("Call +91 98765 43210 or mail me@shop.in, site www.shop.in, insta @my.shop. Budget 40,000 by 15 March 2027, 5 pages");
     expect(t).not.toMatch(/98765|shop/);
     expect(t).toContain("Budget 40,000 by 15 March 2027, 5 pages");
+    expect(E.hideContacts("987.654.3210, ९८७६५४३२१०, mybakery.shop")).toBe("•••, •••, •••");
+    expect(E.hideContacts("Launch 15.03.2027. Budget 1,00,000")).toBe("Launch 15.03.2027. Budget 1,00,000");
   });
 });

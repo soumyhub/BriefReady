@@ -1,8 +1,8 @@
 import { whyUnclear } from "./check";
-import { currencies, numbers } from "./facts";
-import { fold, words } from "./text";
+import { currencies, isNegative, numbers } from "./facts";
+import { findQuote, fold, words } from "./text";
 import type { Point, Question } from "./types";
-import { isNoAnswer } from "./wording";
+import { isNoAnswer, isNotSure, leftOut } from "./wording";
 
 const YES = new Set("yes yeah yep ok okay correct right sure haan han haa ha ji sahi theek हाँ हां जी सही ठीक".split(" ").map((w) => fold(w).text));
 const NO = new Set("no nope nahi nahin galat wrong नहीं गलत ग़लत".split(" ").map((w) => fold(w).text));
@@ -13,18 +13,20 @@ const only = (answer: string, set: Set<string>) => {
   return w.length > 0 && w.every((x) => set.has(x));
 };
 
-/** The option the client picked, when the answer clearly points to exactly one. */
+/** The option the client picked, when the answer clearly points to exactly one. "Not minimal" and "maybe minimal" pick nothing. */
 function picked(answer: string, options: string[]) {
   const a = fold(answer).text.trim();
   const exact = options.find((o) => fold(o).text.trim() === a);
   if (exact) return exact;
   const said = new Set(words(answer));
-  const hits = options.filter((o) => {
+  const hits = options.flatMap((o) => {
     const others = new Set(options.filter((x) => x !== o).flatMap(words));
     const first = words(o).find((w) => !others.has(w));
-    return first !== undefined && said.has(first);
+    return first !== undefined && said.has(first) ? [{ o, first }] : [];
   });
-  return hits.length === 1 ? hits[0] : undefined;
+  if (hits.length !== 1) return undefined;
+  const at = findQuote(answer, hits[0].first);
+  return at && leftOut(answer, at.start, at.end, hits[0].o) ? null : hits[0].o;
 }
 
 /**
@@ -41,14 +43,18 @@ export function mergeReply(point: Point, question: Question, answer: string, rep
   if (question.options.length) {
     const choice = picked(answer, question.options);
     if (choice) return ok(choice);
+    if (choice === null) return again("no_clear_answer");
   }
   if (only(answer, YES)) return question.kind === "confirm" && point.value ? ok(point.value) : again("no_clear_answer");
   if (only(answer, NO)) {
     // "No" answers only questions that are really yes-or-no
     return question.kind === "open" && point.fieldKey === "domain" ? ok(answer.trim()) : again("no_clear_answer");
   }
-  if (question.kind === "currency" && currencies(answer).size && !numbers(answer).size && point.quote) {
-    const [amount] = numbers(point.quote);
+  if (question.kind === "currency" && currencies(answer).size && !numbers(answer).size) {
+    // After an unclear answer the amount is only in the value
+    const [amount] = [...numbers(point.quote ?? ""), ...numbers(point.value ?? "")];
+    const named = new Set([...currencies(answer)].map((c) => (c === "DOLLAR" ? "USD" : c)));
+    if (amount === undefined || named.size > 1 || isNegative(answer) || isNotSure(answer)) return again("no_clear_answer");
     return ok(`${amount} ${answer.trim()}`);
   }
   const value = answer.trim();

@@ -38,9 +38,9 @@ export function hideContacts(text: string) {
   return text
     .replace(/[\w.+-]+@[\w-]+\.[\w.-]*\w/g, "•••")
     .replace(/(?:https?:\/\/|www\.)\S+/gi, "•••")
-    .replace(/\b[\w-]+\.(?:com|in|org|net|io|co|me)\b(?:\/\S*)?/gi, "•••")
+    .replace(/\b[\w-]+\.(?:com|in|org|net|io|co|me|shop|store|site|online|website|dev|app|xyz|info|biz|tech|ai)\b(?:\/\S*)?/gi, "•••")
     .replace(/(?<![\w@])@[A-Za-z][\w.]{2,}/g, "•••")
-    .replace(/(?:\+|\b)\d[\d\s()-]{7,}\d\b/g, (m) => (m.replace(/\D/g, "").length >= 9 ? "•••" : m));
+    .replace(/[\d०-९][\d०-९\s().-]{7,}[\d०-९]/g, (m) => (m.replace(/[^\d०-९]/g, "").length >= 9 ? "•••" : m));
 }
 
 const row = (actor: Person, action: HistoryAction, extra: Partial<HistoryRow> = {}): HistoryRow =>

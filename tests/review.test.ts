@@ -11,7 +11,7 @@ const run = (text: string, claims: Claim[]) => checkClaims(text, claims, "en");
 const at = (r: { points: Point[] }, k: FieldKey) => r.points.filter((p) => p.fieldKey === k);
 const status = (r: { points: Point[] }, k: FieldKey) => at(r, k).map((p) => p.status).join();
 
-describe("checker cases from docs/05-test-cases.md", () => {
+describe("checker cases", () => {
   it("C1 rejects a quote that is not in the message", () => {
     const r = run("Need a 5-page website", [c("features", "Online payments", "accept payments"), c("pages", "5 pages", "5-page website")]);
     expect(r.rejected).toHaveLength(1);
@@ -155,10 +155,17 @@ describe("lessons from real AI replies", () => {
 });
 
 describe("questions", () => {
-  it("asks at most 7 and puts must-know gaps first", () => {
+  it("asks what “modern” means in the official example, after all seven must-know gaps", () => {
+    const { questions } = review("Build a modern website quickly", [c("style", "modern", "modern"), c("deadline", "quickly", "quickly")], "en", "live");
+    expect(questions).toHaveLength(8);
+    expect(questions.map((q) => q.fieldKey)).toEqual(expect.arrayContaining(["purpose", "pages", "features", "content", "deadline", "budget", "done", "style"]));
+    expect(questions.at(-1)).toMatchObject({ kind: "readings", fieldKey: "style", priority: 8 });
+    expect(questions.at(-1)!.options).toHaveLength(2);
+  });
+  it("asks seven must-know questions first, then the word with two meanings", () => {
     const q = review("Need a modern website", [c("style", "modern", "modern")], "en", "live").questions;
-    expect(q).toHaveLength(7);
-    expect(q[0].fieldKey).not.toBe("style");
+    expect(q).toHaveLength(8);
+    expect(q.slice(0, 7).map((x) => x.fieldKey)).not.toContain("style");
   });
 });
 
@@ -173,5 +180,10 @@ describe("reply merge", () => {
   it("R4 we will see", () => expect(ask({}, { fieldKey: "content", value: null }, "We will see").status).toBe("unclear"));
   it("yes confirms one clear meaning", () => expect(ask({ kind: "confirm" }, { value: "No login" }, "yes, that's correct".replace("that's ", "")).status).toBe("confirmed"));
   it("still vague stays unclear", () => expect(ask({}, {}, "Make it nice").status).toBe("unclear"));
+  it.each(["Not minimal", "maybe minimal", "minimal nahi chahiye"])("R5 “%s” picks nothing", (a) => expect(ask(two, {}, a).status).toBe("unclear"));
+  it.each(["No, minimal", "Minimal, no moving parts"])("R6 “%s” still picks minimal", (a) => expect(ask(two, {}, a)).toMatchObject({ status: "confirmed", value: two.options[0] }));
+  const money = { fieldKey: "budget" as const, value: "500", quote: "Budget is 500", reason: "no_currency" as const };
+  it.each(["not dollars", "maybe rupees", "rupees or dollars"])("R7 “%s” is not a currency yet", (a) => expect(ask({ kind: "currency" }, money, a).status).toBe("unclear"));
+  it("R8 keeps the amount after an unclear answer", () => expect(ask({ kind: "currency" }, { ...money, quote: "later" }, "rupees")).toMatchObject({ status: "confirmed", value: "500 rupees" }));
   it("a currency answer completes the budget", () => expect(ask({ kind: "currency" }, { fieldKey: "budget", value: "500", quote: "Budget is 500", reason: "no_currency" }, "US dollars")).toMatchObject({ status: "confirmed", value: "500 US dollars" }));
 });

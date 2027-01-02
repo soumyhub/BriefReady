@@ -32,7 +32,7 @@ function rank(p: Point) {
   return must && p.status === "missing" ? 1 : must ? 2 : p.status === "unclear" ? 3 : 4;
 }
 
-/** Our code chooses and orders the questions: contradictions, must-know gaps, then the rest. */
+/** Our code chooses and orders the questions: contradictions, must-know gaps, then the rest. Seven at most, plus one for a word with two meanings. */
 export function buildQuestions(points: Point[], locale: Locale, limit = MAX_QUESTIONS): Question[] {
   const seen = new Set<string>();
   return points
@@ -64,6 +64,7 @@ export function buildQuestions(points: Point[], locale: Locale, limit = MAX_QUES
       seen.add(key);
       return [{ pointId: p.id, fieldKey: p.fieldKey, kind, text: copy[locale], options }];
     })
-    .slice(0, limit)
+    // A short list, but a vague word with two meanings is always asked, even after seven must-know gaps
+    .filter((q, i, all) => i < limit || (q.kind === "readings" && !all.slice(0, i).some((x) => x.kind === "readings")))
     .map((q, i) => ({ id: `q${i + 1}`, priority: i + 1, ...q }));
 }
